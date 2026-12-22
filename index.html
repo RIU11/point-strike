@@ -9,12 +9,29 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- アイコン（このゲームのために描いた単純な形） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 10.5V20h5v-5h3v5h5v-9.5" fill="currentColor" opacity=".9"/></symbol>
+    <symbol id="i-battle" viewBox="0 0 24 24"><path d="M4 4l9.5 9.5M20 4l-9.5 9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 15l2 2-3.5 3.5-2-2zM17 15l-2 2 3.5 3.5 2-2z" fill="currentColor"/><path d="M6 13l5 5M18 13l-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-hero" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4 21c0-4.6 3.6-7.5 8-7.5s8 2.9 8 7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="3" width="12" height="16" rx="2" fill="currentColor"/><path d="M15 7.5l1.3 2.6 2.7.4-2 1.9.5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-1.9 2.7-.4z" fill="#fff"/></symbol>
+    <symbol id="i-gacha" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 4.8 1.3 7L12 18l-6.3 3.3 1.3-7-5-4.8 7-1z" fill="currentColor"/><circle cx="12" cy="12" r="2.6" fill="#fff"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z" fill="currentColor"/><circle cx="12" cy="21" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-howto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8v.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="13" rx="1" fill="currentColor"/><rect x="16" y="3" width="4" height="17" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-make" viewBox="0 0 24 24"><path d="M4 20l1-5L15.5 4.5l4 4L9 19z" fill="currentColor"/><path d="M13.5 6.5l4 4" stroke="#fff" stroke-width="1.6"/></symbol>
+    <symbol id="i-name" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" fill="currentColor"/><circle cx="7.5" cy="8.5" r="1.8" fill="#fff"/></symbol>
+    <symbol id="i-view" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12l9-5M12 12v10M12 12L3 7" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
 <div id="app">
 
   <!-- メイン（5つのタブ） -->
   <section id="scr-main" class="screen active">
     <header id="topbar">
-      <div class="pl" id="pl-box"><div id="pl-ava"></div><div class="pl-txt"><div id="pl-name"></div><div class="pl-rank">RANK <b id="pl-rank">1</b><span class="xpbar"><i id="pl-xp"></i></span></div></div></div>
+      <div class="pl" id="pl-box"><div id="pl-ava"></div><div class="pl-txt"><div id="pl-name"></div><div class="pl-rank"><span class="rk-badge"><small>RANK</small><b id="pl-rank">1</b></span><span class="xpbar"><i id="pl-xp"></i></span></div></div></div>
       <div class="pl-coin"><span class="coin-ic">C</span><b id="pl-coin">0</b></div>
     </header>
 
@@ -23,6 +40,7 @@
       <div class="page" id="pg-home">
         <div class="lobby">
           <!-- 真ん中：選んでいるヒーロー（3D。使えなければ絵） -->
+          <div class="lb-rays"></div><div class="lb-spark"></div>
           <div class="lb-stage">
             <canvas id="lobby3d"></canvas>
             <div class="lb-fallback" id="home-hero"></div>
@@ -30,24 +48,24 @@
           <div class="lb-name"><span class="lb-role" id="lb-role"></span><b id="lb-name"></b><button class="lb-change" data-tab="hero">変更</button></div>
           <!-- 左：小さなボタンを縦に -->
           <div class="lb-side">
-            <button class="lb-sbtn" data-modal="news"><span>!</span>お知らせ</button>
-            <button class="lb-sbtn" data-modal="howto"><span>？</span>遊び方</button>
-            <button class="lb-sbtn" data-modal="record"><span>▤</span>戦績</button>
-            <a class="lb-sbtn" href="maker.html"><span>✎</span>作成</a>
-            <button class="lb-sbtn" id="hm-name"><span>✐</span>名前</button>
-            <button class="lb-sbtn" id="hm-view"><span>◩</span><em id="hm-view-txt">表示：3D</em></button>
+            <button class="lb-sbtn" data-modal="news"><span><svg class="ic"><use href="#i-news"/></svg></span>お知らせ</button>
+            <button class="lb-sbtn" data-modal="howto"><span><svg class="ic"><use href="#i-howto"/></svg></span>遊び方</button>
+            <button class="lb-sbtn" data-modal="record"><span><svg class="ic"><use href="#i-record"/></svg></span>戦績</button>
+            <a class="lb-sbtn" href="maker.html"><span><svg class="ic"><use href="#i-make"/></svg></span>作成</a>
+            <button class="lb-sbtn" id="hm-name"><span><svg class="ic"><use href="#i-name"/></svg></span>名前</button>
+            <button class="lb-sbtn" id="hm-view"><span><svg class="ic"><use href="#i-view"/></svg></span><em id="hm-view-txt">表示：3D</em></button>
           </div>
           <!-- 右下：今のデッキと大きなバトルボタン -->
           <div class="lb-right">
             <div class="lb-deck" data-tab="card"><div class="lb-deck-head">デッキ <span id="lb-el"></span><em>編集 ›</em></div><div class="lb-cards" id="lb-deck"></div></div>
-            <button class="lb-battle" id="lb-battle"><small>3対3 拠点バトル</small><b>バトル</b><i>▶</i></button>
+            <button class="lb-battle" id="lb-battle"><span class="lbb-in"><small>3対3 拠点バトル</small><b>バトル</b><em>BATTLE START</em></span><i><svg class="ic"><use href="#i-play"/></svg></i></button>
           </div>
         </div>
       </div>
 
       <!-- バトル -->
       <div class="page" id="pg-battle">
-        <div class="pg-head"><span class="pg-ic">⚔</span>バトル</div>
+        <div class="pg-head"><span class="pg-ic"><svg class="ic"><use href="#i-battle"/></svg></span><span class="pg-t">バトル<small>BATTLE</small></span></div>
         <button class="bt-main" id="bt-start">
           <span class="bt-rank">RANK <b id="bt-rank">1</b></span>
           <span class="bt-title">ポイントバトル</span>
@@ -59,14 +77,14 @@
 
       <!-- ヒーロー -->
       <div class="page" id="pg-hero">
-        <div class="pg-head"><span class="pg-ic">★</span>ヒーロー選択</div>
+        <div class="pg-head"><span class="pg-ic"><svg class="ic"><use href="#i-hero"/></svg></span><span class="pg-t">ヒーロー選択<small>HERO</small></span></div>
         <div id="hero-plate" class="hero-plate"></div>
         <div id="hero-list" class="hero-list"></div>
       </div>
 
       <!-- カード -->
       <div class="page" id="pg-card">
-        <div class="pg-head"><span class="pg-ic">▦</span>デッキ編集</div>
+        <div class="pg-head"><span class="pg-ic"><svg class="ic"><use href="#i-card"/></svg></span><span class="pg-t">デッキ編集<small>DECK</small></span></div>
         <div class="deck-box">
           <div class="deck-title"><b>DECK</b><span>スロットを選んでから、下のカードをタップ</span></div>
           <div id="deck-slots" class="deck-slots"></div>
@@ -78,7 +96,7 @@
 
       <!-- ガチャ -->
       <div class="page" id="pg-gacha">
-        <div class="pg-head"><span class="pg-ic">✦</span>カードガチャ</div>
+        <div class="pg-head"><span class="pg-ic"><svg class="ic"><use href="#i-gacha"/></svg></span><span class="pg-t">カードガチャ<small>GACHA</small></span></div>
         <div class="gc-banner"><div class="gc-title">ストライクガチャ</div><div class="gc-sub" id="gc-sub"></div><div class="gc-rate">UR 5%・SR 25%・R 70%</div></div>
         <div class="gc-btns"><button class="gc-btn" id="gc-10"><b>10連</b><span>C 1000</span></button><button class="gc-btn one" id="gc-1"><b>1回</b><span>C 100</span></button></div>
         <p class="gc-note">コインはバトルでもらえます（勝ち150・引き分け100・負け80）。同じカードは重ねて +1、+2… になります。</p>
@@ -86,11 +104,11 @@
     </main>
 
     <nav id="tabbar">
-      <button data-tab="home"><i>⌂</i><span>ホーム</span></button>
-      <button data-tab="battle"><i>⚔</i><span>バトル</span></button>
-      <button data-tab="hero"><i>★</i><span>ヒーロー</span></button>
-      <button data-tab="card"><i>▦</i><span>カード</span></button>
-      <button data-tab="gacha"><i>✦</i><span>ガチャ</span></button>
+      <button data-tab="home"><i><svg class="ic"><use href="#i-home"/></svg></i><span>ホーム</span></button>
+      <button data-tab="battle"><i><svg class="ic"><use href="#i-battle"/></svg></i><span>バトル</span></button>
+      <button data-tab="hero"><i><svg class="ic"><use href="#i-hero"/></svg></i><span>ヒーロー</span></button>
+      <button data-tab="card"><i><svg class="ic"><use href="#i-card"/></svg></i><span>カード</span></button>
+      <button data-tab="gacha"><i><svg class="ic"><use href="#i-gacha"/></svg></i><span>ガチャ</span></button>
     </nav>
 
     <!-- 小窓 -->
