@@ -146,7 +146,7 @@
       (c.desc ? '<p class="pdesc">' + esc(c.desc) + "</p>" : "") +
       g("体力", c.hp, 1800) + g("攻撃力", c.atk, 130) + g("防御力", c.def, 140) + g("速さ", c.spd, 220) +
       '<div class="skill">通常攻撃：' + atkText(c) + (c.capture !== 1 ? "<br>拠点を取る速さ×" + c.capture : "") + "</div>" +
-      '<div class="skill"><b>HS ' + esc(c.hs.name) + "</b>（" + c.hs.cooldown + "秒）<br>" + esc(c.hs.desc) + "</div>" +
+      '<div class="skill"><b>HS ' + esc(c.hs.name) + "</b>（ゲージ" + c.hs.cooldown + "秒・エリアでは2倍の速さ）<br>" + esc(c.hs.desc) + "</div>" +
       '<div class="skill"><b>HA ' + esc(c.ha.name) + "</b>（長押し・クールタイムなし）<br>" + esc(c.ha.desc) + "</div>" +
       (c.profile ? '<div class="skill prof"><b>設定</b><br>' + esc(c.profile).replace(/\n/g, "<br>") + "</div>" : "") + "</div>";
   };

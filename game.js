@@ -215,6 +215,8 @@
   const TEAM_COL = ["#3f9bff", "#ff5050"];
   const BASES = [{ x: 110, y: 500, r: 130 }, { x: W - 110, y: 500, r: 130 }];
   const PT_R = 95;
+  const AREA_R = 240, AREA_BOOST = 2; // 取った拠点のまわりのエリア。中にいると HS のゲージが2倍でたまる
+  function inOwnArea(u) { return !!B && B.points.some((p) => p.owner === u.team && Math.hypot(u.x - p.x, u.y - p.y) < AREA_R); }
   const WALL_HALF = [
     { x: 330, y: 240, w: 50, h: 170 }, { x: 330, y: 590, w: 50, h: 170 },
     { x: 690, y: 170, w: 150, h: 50 }, { x: 690, y: 780, w: 150, h: 50 },
@@ -248,7 +250,7 @@
       ch, team, slot, isPlayer, name: ch.name, r: 22,
       maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, spd: ch.spd,
       x: 0, y: 0, dir: team === 0 ? 0 : Math.PI, alive: true, respawn: 0,
-      atkCd: 0, hsCd: 0, haCd: 0,
+      atkCd: 0, hsG: 0, haCd: 0, // hsG：HSのゲージ（0〜1）
       cards: deckIds.map((id) => { const c = id && cardById(id); return c ? { card: c, cd: 0 } : null; }),
       element: deckElement(deckIds),
       fx: { guard: [0, 0], buff: [0, 0], speed: [0, 0], stun: 0 },
@@ -297,7 +299,7 @@
     // 3D表示（使えなければ2D）
     B.v3d = false; B.camYaw = 0; B.camPitch = 1;
     if (store.get("view", "3d") === "3d" && window.PS3D) {
-      try { if (!PS3D.ready) PS3D.init($("#cv3d")); PS3D.build(B, { W, H, WALLS, BASES, PT_R, TEAM_COL }); B.v3d = true; }
+      try { if (!PS3D.ready) PS3D.init($("#cv3d")); PS3D.build(B, { W, H, WALLS, BASES, PT_R, TEAM_COL, AREA_R }); B.v3d = true; }
       catch (err) { console.warn("3Dを使えないので2Dで表示します", err); }
     }
     $("#cv3d").classList.toggle("hidden", !B.v3d);
@@ -477,7 +479,7 @@
     if (!canAct(u)) return false;
     let eff, cdKey;
     if (kind === "attack") { if (u.atkCd > 0) return false; eff = u.ch.attack; u.atkCd = eff.interval || 0.6; }
-    else if (kind === "hs") { cdKey = "hsCd"; if (u.hsCd > 0) return false; eff = u.ch.hs; u.hsCd = eff.cooldown; }
+    else if (kind === "hs") { if (u.hsG < 1) return false; eff = u.ch.hs; u.hsG = 0; hsCutIn(u); }
     else if (kind === "ha") eff = u.ch.ha; // HA はクールタイムなし（長押しのたびに出せる）
     else { const c = u.cards[idx]; if (!c || c.cd > 0) return false; eff = c.card.ability; c.cd = num(eff.cooldown, 10); }
     const reach = (eff.range || 100) + (eff.type === "dash" ? 60 : 40);
@@ -550,6 +552,16 @@
       if (src.isPlayer) addText(v.x, v.y - 50, "撃破！", "#ffd24a", 1.2, 20);
     }
   }
+  // HSを出したとき：技の名前の帯が画面を横切る（自分と味方・敵で色を変える）
+  function hsCutIn(u) {
+    const el = $("#hs-cut"); if (!el || !B) return;
+    const side = u.team === 0 ? "ally" : "foe";
+    if (!u.isPlayer && el.classList.contains("show")) return; // 重なるときは自分を優先
+    el.className = "hs-cut " + side;
+    el.innerHTML = '<div class="hc-ava">' + PS.avatarHtml(u.ch, 46) + '</div><div class="hc-txt"><small>' + esc(u.name) + (u.isPlayer ? "" : u.team === 0 ? "（味方）" : "（敵）") + "</small><b>" + esc(u.ch.hs.name) + "</b></div>";
+    void el.offsetWidth; el.classList.add("show");
+    clearTimeout(hsCutIn.t); hsCutIn.t = setTimeout(() => el.classList.remove("show"), 1100);
+  }
   function addText(x, y, s, c, t, size) { B.texts.push({ x, y, s: String(s), c, t: t || 0.7, T: t || 0.7, size: size || 15 }); }
 
   // ---------- 移動・当たり ----------
@@ -584,7 +596,9 @@
     for (const k of ["guard", "buff", "speed"]) if (u.fx[k][1] > 0) u.fx[k][1] -= dt;
     if (u.fx.stun > 0) u.fx.stun -= dt;
     if (u.fx.invuln > 0) u.fx.invuln -= dt;
-    u.atkCd -= dt; u.hsCd -= dt; u.haCd -= dt;
+    u.atkCd -= dt; u.haCd -= dt;
+    // HSのゲージ：時間でたまる。自分のチームのエリア（取った拠点のまわり）にいると2倍
+    if (u.alive && u.hsG < 1) { u.inArea = inOwnArea(u); u.hsG = Math.min(1, u.hsG + dt / Math.max(1, u.ch.hs.cooldown) * (u.inArea ? AREA_BOOST : 1)); }
     u.cards.forEach((c) => { if (c) c.cd -= dt; });
     if (!u.alive) {
       u.respawn -= dt;
@@ -881,6 +895,8 @@
     ctx.strokeStyle = "#ffffff30"; ctx.lineWidth = 6; ctx.strokeRect(0, 0, W, H);
     // 陣地
     BASES.forEach((b, i) => { ctx.fillStyle = TEAM_COL[i] + "26"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = TEAM_COL[i] + "88"; ctx.lineWidth = 3; ctx.stroke(); });
+    // エリア（取った拠点のまわり）
+    B.points.forEach((p) => { if (p.owner < 0) return; ctx.fillStyle = TEAM_COL[p.owner] + "14"; ctx.strokeStyle = TEAM_COL[p.owner] + "55"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, AREA_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
     // 拠点
     B.points.forEach((p) => {
       ctx.fillStyle = p.owner >= 0 ? TEAM_COL[p.owner] + "40" : "#ffffff14";
@@ -991,9 +1007,9 @@
       haHint.textContent = "長押し：" + me.ch.ha.name;
       haHint.classList.remove("cd");
     } else haHint.classList.add("hidden");
-    const hsK = me.hsCd > 0 ? 1 - clamp(me.hsCd / me.ch.hs.cooldown, 0, 1) : 1;
-    const g = $("#hsg"); g.style.setProperty("--g", hsK); g.classList.toggle("ready", hsK >= 1);
-    $("#hsg-cd").textContent = hsK >= 1 ? "" : Math.ceil(me.hsCd);
+    const hsK = clamp(me.hsG, 0, 1);
+    const g = $("#hsg"); g.style.setProperty("--g", hsK); g.classList.toggle("ready", hsK >= 1); g.classList.toggle("boost", hsK < 1 && !!me.inArea && me.alive);
+    $("#hsg-cd").textContent = hsK >= 1 ? "" : Math.floor(hsK * 100) + "%";
     me.cards.forEach((c, i) => {
       if (!c) return; const el = document.querySelector('[data-cardslot="' + i + '"]'); if (!el) return;
       el.style.setProperty("--cd", c.cd > 0 ? clamp(c.cd / c.card.ability.cooldown, 0, 1) : 0);

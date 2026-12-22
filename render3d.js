@@ -91,9 +91,14 @@ function build(B, consts) {
     const prog = new THREE.Mesh(new THREE.RingGeometry(C.PT_R * K - 0.6, C.PT_R * K - 0.25, 64, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide }));
     prog.rotation.x = -Math.PI / 2; prog.position.y = 0.05; g.add(prog);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8), mat("#dfe6ef")); pole.position.y = 1.6; g.add(pole);
+    // エリア（取ったチームの色。中にいると HS のゲージが早くたまる）
+    const area = new THREE.Mesh(new THREE.RingGeometry(C.PT_R * K + 0.05, C.AREA_R * K, 64), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.16, depthWrite: false }));
+    area.rotation.x = -Math.PI / 2; area.position.y = 0.02; area.visible = false; g.add(area);
+    const aEdge = new THREE.Mesh(new THREE.RingGeometry(C.AREA_R * K - 0.12, C.AREA_R * K, 64), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.6, depthWrite: false }));
+    aEdge.rotation.x = -Math.PI / 2; aEdge.position.y = 0.025; aEdge.visible = false; g.add(aEdge);
     const mark = textSprite(p.id, "#ffffff", 2.4); mark.position.y = 4.2; g.add(mark);
     scene.add(g);
-    points.push({ p, pad, edge, prog, mark, lastProg: null, lastOwner: null });
+    points.push({ p, pad, edge, prog, mark, area, aEdge, lastProg: null, lastOwner: null });
   });
   B.units.forEach((u) => units.set(u, makeDoll(u, C)));
 }
@@ -182,6 +187,8 @@ function render(B, dt) {
       o.pad.material.opacity = p.owner >= 0 ? 0.35 : 0.18;
       o.edge.material.color.set(p.contested ? "#ffe066" : "#ffffff");
       o.mark.material.color.set(p.owner >= 0 ? C.TEAM_COL[p.owner] : "#ffffff");
+      o.area.visible = o.aEdge.visible = p.owner >= 0;
+      if (p.owner >= 0) { o.area.material.color.set(C.TEAM_COL[p.owner]); o.aEdge.material.color.set(C.TEAM_COL[p.owner]); }
       o.lastProg = pr; o.lastOwner = p.owner; o.lastCont = p.contested;
     }
     o.mark.position.y = 4.2 + Math.sin(now / 500 + p.x) * 0.15;

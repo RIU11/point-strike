@@ -91,6 +91,8 @@
   cf.role.innerHTML = PS.ROLES.map((r) => "<option>" + r + "</option>").join("");
   abilityFields($("#hs-box"), "hs", true);
   abilityFields($("#ha-box"), "ha", true);
+  // HS はゲージ式：時間の欄は「ゲージがたまる時間」
+  { const l = $("#hs-box").querySelector('[name="hscooldown"]').closest("label"); l.firstChild.textContent = "ゲージがたまる時間（秒・エリアでは2倍の速さ）"; }
   // HA はクールタイムなし：時間の欄を隠し、回復・妨害は選べなくする
   { const hb = $("#ha-box"), cd = hb.querySelector('[name="hacooldown"]'); cd.closest("label").classList.add("hidden");
     PS.HA_NG.forEach((t) => { const o = hb.querySelector('[name="hatype"] option[value="' + t + '"]'); if (o) o.remove(); });
