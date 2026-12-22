@@ -99,7 +99,7 @@ function build(B, consts) {
 }
 
 // オリジナルの人形：胴・頭・顔の帯・ロールごとの持ち物・足元のチームの輪
-function makeDoll(u, C) {
+function makeDoll(u, C, target) {
   const g = new THREE.Group();
   const body = mat(u.ch.color), dark = mat("#1d2433"), skin = mat("#f1d2b8"), team = C.TEAM_COL[u.team];
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.7, 4, 12), body); torso.position.y = 1.05; g.add(torso);
@@ -141,7 +141,7 @@ function makeDoll(u, C) {
   const guard = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({ color: "#8fd0ff", transparent: true, opacity: 0.22, depthWrite: false }));
   guard.position.y = 1.1; guard.visible = false; g.add(guard);
   g.userData = { guard, parts: [torso, head, hair] };
-  scene.add(g);
+  (target || scene).add(g);
   return g;
 }
 
@@ -260,5 +260,56 @@ function project(x, y, h, w, hh) {
   return { x: (v3.x + 1) / 2 * w, y: (1 - v3.y) / 2 * hh, on: v3.z < 1 && v3.z > -1, d: camera.position.distanceTo(new THREE.Vector3(x * K, h, y * K)) };
 }
 
-window.PS3D = { init, build, render, resize, project, get ready() { return !!renderer; } };
+// ---------- ロビー：選んでいるヒーローを台の上に立たせる（バトルとは別の画面） ----------
+let lob = null;
+function lobbyShow(canvas, ch) {
+  if (!lob) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight("#ffffff", "#3a2a50", 1.7));
+    const key = new THREE.DirectionalLight("#ffe2b0", 1.6); key.position.set(8, 10, 6); sc.add(key);
+    const rim = new THREE.DirectionalLight("#6fb8ff", 1.2); rim.position.set(-8, 6, -6); sc.add(rim);
+    const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+    // 六角形の台（このゲームの拠点の形）と光る輪
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.45, 6), mat("#1e2c4a")); base.position.y = -0.23; sc.add(base);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.06, 6), mat("#2c4470")); top.position.y = 0.02; sc.add(top);
+    const edge = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.95, 6), new THREE.MeshBasicMaterial({ color: "#ffc24a", side: THREE.DoubleSide }));
+    edge.rotation.x = -Math.PI / 2; edge.position.y = 0.06; sc.add(edge);
+    const glow = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.7, 48), new THREE.MeshBasicMaterial({ color: "#ff8a2a", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = -0.4; sc.add(glow);
+    lob = { r, sc, cam, canvas, doll: null, chKey: "", raf: 0, t: 0, tap: 0, glow, last: 0 };
+    canvas.addEventListener("pointerdown", () => { lob.tap = 1; });
+  }
+  const key = ch.id + "|" + ch.color + "|" + ch.role + "|" + (ch.image ? ch.image.length : 0);
+  if (key !== lob.chKey) {
+    if (lob.doll) lob.sc.remove(lob.doll);
+    lob.doll = makeDoll({ ch, team: 0, isPlayer: false }, { TEAM_COL: ["#3f9bff", "#ff5050"] }, lob.sc);
+    lob.doll.scale.setScalar(1.25); lob.chKey = key;
+  }
+  if (!lob.raf) { lob.last = performance.now(); lob.raf = requestAnimationFrame(lobbyLoop); }
+  return true;
+}
+function lobbyLoop(now) {
+  if (!lob || !lob.raf) return;
+  lob.raf = requestAnimationFrame(lobbyLoop);
+  const dt = Math.min(0.05, (now - lob.last) / 1000); lob.last = now; lob.t += dt;
+  const w = lob.canvas.clientWidth, h = lob.canvas.clientHeight; if (!w || !h) return;
+  if (lob.canvas.width !== Math.round(w * lob.r.getPixelRatio()) || lob.canvas.height !== Math.round(h * lob.r.getPixelRatio())) {
+    lob.r.setSize(w, h, false); lob.cam.aspect = w / h; lob.cam.updateProjectionMatrix();
+  }
+  // カメラ：正面（+x）から少し見下ろす。縦長の画面は少し引く
+  const far = lob.cam.aspect < 0.8 ? 13 : 10.5;
+  lob.cam.position.set(far, 3.2, 0); lob.cam.lookAt(0, 1.45, 0);
+  // ゆっくり左右に向きを変える。タップすると1回転して跳ねる
+  if (lob.tap > 0) lob.tap = Math.max(0, lob.tap - dt * 1.4);
+  const spin = lob.tap > 0 ? (1 - lob.tap) * Math.PI * 2 : 0;
+  lob.doll.rotation.y = Math.sin(lob.t * 0.6) * 0.5 + spin;
+  lob.doll.position.y = lob.tap > 0 ? Math.sin((1 - lob.tap) * Math.PI) * 0.8 : Math.sin(lob.t * 2) * 0.04;
+  lob.glow.material.opacity = 0.25 + Math.sin(lob.t * 2) * 0.1;
+  lob.r.render(lob.sc, lob.cam);
+}
+function lobbyHide() { if (lob && lob.raf) { cancelAnimationFrame(lob.raf); lob.raf = 0; } }
+
+window.PS3D = { init, build, render, resize, project, lobbyShow, lobbyHide, get ready() { return !!renderer; } };
 window.dispatchEvent(new Event("ps3d-ready"));

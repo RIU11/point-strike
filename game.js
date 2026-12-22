@@ -35,13 +35,14 @@
   function go(name) {
     document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === "scr-" + name));
     current = name;
-    if (name === "main") showTab(tab);
+    if (name === "main") showTab(tab); else lobbyHide();
   }
 
   // ---------- タブ ----------
   let tab = store.get("tab", "home");
   function showTab(name) {
     tab = name; store.set("tab", name);
+    if (name !== "home") lobbyHide();
     reload(); cleanDeck();
     document.querySelectorAll("#tabbar [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "pg-" + name));
@@ -82,11 +83,20 @@
   });
 
   // ホーム：選んでいるヒーローを大きく
+  // ロビー：真ん中にヒーローの3D人形、右下に今のデッキと大きなバトルボタン
   function renderHome() {
     const ch = charById(sel.charId);
-    $("#home-hero").innerHTML = '<div class="hh-ava">' + PS.avatarHtml(ch, 170) + '</div><div class="hh-name">' + esc(ch.name) +
-      '</div><div class="hh-role">' + esc(ch.role) + "</div>" + (ch.desc ? '<div class="hh-desc">' + esc(ch.desc) + "</div>" : "");
+    $("#lb-name").textContent = ch.name; $("#lb-role").textContent = ch.role;
+    $("#lb-deck").innerHTML = sel.deck.map((id) => { const c = id && cardById(id); return c ? PS.cardFaceHtml(c) : '<div class="cface empty"></div>'; }).join("");
+    $("#lb-el").innerHTML = "属性 " + elementBadge(deckElement(sel.deck));
+    let ok = false;
+    if (window.PS3D && PS3D.lobbyShow) { try { ok = PS3D.lobbyShow($("#lobby3d"), ch); } catch (e) { console.warn("ロビーの3Dを使えないので絵で表示します", e); } }
+    $("#lobby3d").classList.toggle("hidden", !ok);
+    $("#home-hero").innerHTML = ok ? "" : PS.avatarHtml(ch, 170);
   }
+  const lobbyHide = () => { if (window.PS3D && PS3D.lobbyHide) PS3D.lobbyHide(); };
+  addEventListener("ps3d-ready", () => { if (current === "main" && tab === "home") renderHome(); });
+  $("#lb-battle").addEventListener("click", () => startBattle());
 
   // バトルタブ
   function renderBattleTab() {

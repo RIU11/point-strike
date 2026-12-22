@@ -21,16 +21,26 @@
     <main id="pages">
       <!-- ホーム -->
       <div class="page" id="pg-home">
-        <div class="home-wrap">
-          <div class="home-hero" id="home-hero"></div>
-          <div class="home-menu">
-            <button class="hm-btn" data-modal="howto"><span>？</span>遊び方</button>
-            <a class="hm-btn" href="maker.html"><span>✎</span>キャラ・カード作成</a>
-            <button class="hm-btn" data-modal="record"><span>▤</span>戦績</button>
-            <button class="hm-btn" id="hm-name"><span>✐</span>名前を変える</button>
-            <button class="hm-btn" data-modal="news"><span>!</span>お知らせ</button>
-            <button class="hm-btn" id="hm-view"><span>◩</span><em id="hm-view-txt">表示：3D</em></button>
-            <button class="hm-btn hot" data-tab="battle"><span>▶</span>バトルへ</button>
+        <div class="lobby">
+          <!-- 真ん中：選んでいるヒーロー（3D。使えなければ絵） -->
+          <div class="lb-stage">
+            <canvas id="lobby3d"></canvas>
+            <div class="lb-fallback" id="home-hero"></div>
+          </div>
+          <div class="lb-name"><span class="lb-role" id="lb-role"></span><b id="lb-name"></b><button class="lb-change" data-tab="hero">変更</button></div>
+          <!-- 左：小さなボタンを縦に -->
+          <div class="lb-side">
+            <button class="lb-sbtn" data-modal="news"><span>!</span>お知らせ</button>
+            <button class="lb-sbtn" data-modal="howto"><span>？</span>遊び方</button>
+            <button class="lb-sbtn" data-modal="record"><span>▤</span>戦績</button>
+            <a class="lb-sbtn" href="maker.html"><span>✎</span>作成</a>
+            <button class="lb-sbtn" id="hm-name"><span>✐</span>名前</button>
+            <button class="lb-sbtn" id="hm-view"><span>◩</span><em id="hm-view-txt">表示：3D</em></button>
+          </div>
+          <!-- 右下：今のデッキと大きなバトルボタン -->
+          <div class="lb-right">
+            <div class="lb-deck" data-tab="card"><div class="lb-deck-head">デッキ <span id="lb-el"></span><em>編集 ›</em></div><div class="lb-cards" id="lb-deck"></div></div>
+            <button class="lb-battle" id="lb-battle"><small>3対3 拠点バトル</small><b>バトル</b><i>▶</i></button>
           </div>
         </div>
       </div>
