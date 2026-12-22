@@ -295,7 +295,7 @@
     try { if (matchMedia("(pointer: coarse)").matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* 全画面にできない端末では無視 */ }
     cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
   }
-  window.PSDebug = { get B() { return B; }, startBattle, go, showTab, sel, allCards, player, pull };
+  window.PSDebug = { get B() { return B; }, startBattle, go, showTab, sel, allCards, player, pull, reload };
 
   // ---------- 操作 ----------
   // 下のカードバー：左にHSゲージ、右にカード4枚
@@ -310,34 +310,49 @@
   // HSゲージ（左のアイコンと周りのゲージ）：満タンのとき上にスライドで HS
   const hsg = $("#hsg");
   let hsSwipe = null;
+  // 押さえている間は技の範囲を地面に出し、上にスライドしてから指を離すと発動（下に戻すとやめる）
+  const UP = 36;
+  const fired = (el) => { el.classList.add("fired"); setTimeout(() => el.classList.remove("fired"), 300); };
   hsg.addEventListener("pointerdown", (e) => {
-    if (!B) return; e.preventDefault(); hsSwipe = { id: e.pointerId, y: e.clientY, done: false };
+    if (!B) return; e.preventDefault(); hsSwipe = { id: e.pointerId, y: e.clientY, armed: false };
     try { hsg.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても続ける */ }
+    setPreview(B.me.ch.hs);
   });
   hsg.addEventListener("pointermove", (e) => {
-    if (!hsSwipe || e.pointerId !== hsSwipe.id || hsSwipe.done) return;
+    if (!hsSwipe || e.pointerId !== hsSwipe.id) return;
     const dy = e.clientY - hsSwipe.y;
     hsg.style.transform = "translateY(" + clamp(dy, -40, 0) + "px)";
-    if (dy < -36) { hsSwipe.done = true; if (act(B.me, "hs")) { hsg.classList.add("fired"); setTimeout(() => hsg.classList.remove("fired"), 300); } }
+    hsSwipe.armed = dy < -UP; hsg.classList.toggle("armed", hsSwipe.armed);
+    if (B.preview) B.preview.armed = hsSwipe.armed;
   });
-  const hsEnd = (e) => { if (!hsSwipe || e.pointerId !== hsSwipe.id) return; hsg.style.transform = ""; hsSwipe = null; };
+  const hsEnd = (e) => {
+    if (!hsSwipe || e.pointerId !== hsSwipe.id) return;
+    if (e.type === "pointerup" && hsSwipe.armed && B && act(B.me, "hs")) fired(hsg);
+    hsg.style.transform = ""; hsg.classList.remove("armed"); hsSwipe = null; setPreview(null);
+  };
   hsg.addEventListener("pointerup", hsEnd); hsg.addEventListener("pointercancel", hsEnd);
-  // カード：上にスライドで発動
+  // カード：上にスライドして離すと発動。下に引っぱると属性を変える
   const cbar = $("#cb-cards");
   let swipe = null;
   cbar.addEventListener("pointerdown", (e) => {
     const el = e.target.closest("[data-cardslot]"); if (!el || !B) return;
-    e.preventDefault(); swipe = { id: e.pointerId, el, y: e.clientY, i: +el.dataset.cardslot, done: false };
+    e.preventDefault(); swipe = { id: e.pointerId, el, y: e.clientY, i: +el.dataset.cardslot, done: false, armed: false };
     try { cbar.setPointerCapture(e.pointerId); } catch (err) { /* 古いブラウザ */ }
+    const c = B.me.cards[swipe.i]; if (c) setPreview(c.card.ability);
   });
   cbar.addEventListener("pointermove", (e) => {
     if (!swipe || e.pointerId !== swipe.id || swipe.done) return;
     const dy = e.clientY - swipe.y;
     swipe.el.style.transform = "translateY(" + clamp(dy, -40, 24) + "px)";
-    if (dy > 22) { swipe.done = true; if (changeElement(B.me, swipe.i)) { swipe.el.classList.add("fired"); setTimeout(((el) => () => el.classList.remove("fired"))(swipe.el), 300); } }
-    else if (dy < -36) { swipe.done = true; if (act(B.me, "card", swipe.i)) { swipe.el.classList.add("fired"); setTimeout(((el) => () => el.classList.remove("fired"))(swipe.el), 300); } }
+    if (dy > 22) { swipe.done = true; swipe.armed = false; setPreview(null); if (changeElement(B.me, swipe.i)) fired(swipe.el); }
+    else { swipe.armed = dy < -UP; if (B.preview) B.preview.armed = swipe.armed; }
+    swipe.el.classList.toggle("armed", swipe.armed);
   });
-  const swipeEnd = (e) => { if (!swipe || e.pointerId !== swipe.id) return; swipe.el.style.transform = ""; swipe = null; };
+  const swipeEnd = (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    if (e.type === "pointerup" && swipe.armed && B && act(B.me, "card", swipe.i)) fired(swipe.el);
+    swipe.el.style.transform = ""; swipe.el.classList.remove("armed"); swipe = null; setPreview(null);
+  };
   cbar.addEventListener("pointerup", swipeEnd); cbar.addEventListener("pointercancel", swipeEnd);
   // 移動：下の半円の中をスライド（長押しで HA）。半円の外をスライドすると視点（カメラ）が回る。
   const HOLD_TIME = 0.45, HOLD_MOVE = 14;
@@ -424,7 +439,28 @@
     return best;
   }
   function aimFor(u, reach) { const t = nearestEnemy(u, reach); if (t) u.dir = Math.atan2(t.y - u.y, t.x - u.x); return u.dir; }
-  function canAct(u) { return u.alive && u.fx.stun <= 0 && !u.dash && B && B.start <= 0 && !B.over; }
+  function canAct(u) { return u.alive && u.fx.stun <= 0 && !u.dash && !u.rapid && B && B.start <= 0 && !B.over; }
+  // 復活までの時間：はじめは短く、試合が進むほど長くなる（4秒 → 9秒）
+  function respawnTime() { return Math.round((4 + 5 * clamp(1 - B.time / TIME, 0, 1)) * 10) / 10; }
+  // 技の届く範囲の形（カードを押さえている間、地面に出す）
+  function shapeOf(u, eff) {
+    const t = eff.type, r = num(eff.range, 100);
+    if (t === "melee" || t === "break") return { k: "arc", r: r + 22, arc: (eff.arc || (t === "break" ? 90 : 110)) * Math.PI / 180 };
+    if (t === "rapid") return { k: "arc", r: r + 22, arc: (eff.arc || 70) * Math.PI / 180 };
+    if (t === "shot") { const n = Math.max(1, Math.round(num(eff.count, 1))); return n > 1 ? { k: "arc", r, arc: Math.max(0.15, num(eff.spread, 40) * Math.PI / 180) } : { k: "line", r, w: eff.pierce ? 26 : 16 }; }
+    if (t === "dash") return { k: "line", r: r + 22, w: 44 };
+    if (t === "backstep") return { k: "line", r, w: 44, back: true };
+    if (t === "spin" || t === "stun") return { k: "circle", r: r + 22 };
+    return { k: "circle", r: eff.target === "ally" ? r : 34 };
+  }
+  function previewDir(u, eff) {
+    const reach = (eff.range || 100) + (eff.type === "dash" ? 60 : 40), t = nearestEnemy(u, Math.max(reach, 160));
+    return t ? Math.atan2(t.y - u.y, t.x - u.x) : u.dir;
+  }
+  function setPreview(eff) {
+    if (!B) return;
+    B.preview = eff ? Object.assign(shapeOf(B.me, eff), { eff, sup: PS.TYPES[eff.type] && PS.TYPES[eff.type].cat === "sup" }) : null;
+  }
 
   // kind: "attack" / "hs" / "ha" / "card"
   function act(u, kind, idx) {
@@ -435,17 +471,27 @@
     else { const c = u.cards[idx]; if (!c || c.cd > 0) return false; eff = c.card.ability; c.cd = num(eff.cooldown, 10); }
     const reach = (eff.range || 100) + (eff.type === "dash" ? 60 : 40);
     aimFor(u, Math.max(reach, 160));
-    run(u, eff, kind === "card" ? u.cards[idx].card.element : null);
+    run(u, eff, kind === "card" ? u.cards[idx].card.element : null, kind);
     if (kind !== "attack") addText(u.x, u.y - 46, kind === "card" ? u.cards[idx].card.name : eff.name, "#ffd24a", 0.9, 14);
     return true;
   }
 
-  function run(u, eff, el) {
+  // 前方の扇の中の敵
+  const inArc = (u, v, r, arc) => dist(u, v) <= r + v.r && angDiff(Math.atan2(v.y - u.y, v.x - u.x), u.dir) <= arc / 2 + 0.2;
+  function run(u, eff, el, kind) {
     const t = eff.type, p = num(eff.power, 1), r = num(eff.range, 100), dur = num(eff.duration, 3);
-    if (t === "melee") {
-      const arc = (eff.arc || 110) * Math.PI / 180;
-      enemiesOf(u).forEach((v) => { if (dist(u, v) <= r + v.r && angDiff(Math.atan2(v.y - u.y, v.x - u.x), u.dir) <= arc / 2 + 0.2) hurt(u, v, p, el); });
-      B.effects.push({ k: "arc", x: u.x, y: u.y, a: u.dir, arc, r, t: 0.18, T: 0.18, c: u.ch.color });
+    if (t === "melee" || t === "break") {
+      // 近距離：一撃が重く、敵を押し返す（通常攻撃は押し返さない）。ガード破り：ガードを消す
+      const arc = (eff.arc || (t === "break" ? 90 : 110)) * Math.PI / 180, brk = t === "break";
+      enemiesOf(u).forEach((v) => {
+        if (!inArc(u, v, r, arc)) return;
+        hurt(u, v, p, el, brk);
+        if (v.alive && kind !== "attack" && !brk) { const a = Math.atan2(v.y - u.y, v.x - u.x); v.x += Math.cos(a) * 34; v.y += Math.sin(a) * 34; v.rapid = null; collideWalls(v); }
+      });
+      B.effects.push({ k: "arc", x: u.x, y: u.y, a: u.dir, arc, r, t: 0.18, T: 0.18, c: brk ? "#ff7a3a" : u.ch.color });
+    } else if (t === "rapid") {
+      // 連打：何回も当てる。その間は動けない
+      u.rapid = { left: Math.max(2, Math.round(num(eff.count, 5))), t: 0, p, r, arc: (eff.arc || 70) * Math.PI / 180, el };
     } else if (t === "spin") {
       enemiesOf(u).forEach((v) => { if (dist(u, v) <= r + v.r) hurt(u, v, p, el); });
       B.effects.push({ k: "ring", x: u.x, y: u.y, r, t: 0.25, T: 0.25, c: u.ch.color });
@@ -467,25 +513,27 @@
       });
       B.effects.push({ k: "ring", x: u.x, y: u.y, r: eff.target === "ally" ? r : 34, t: 0.35, T: 0.35, c: { heal: "#7ef08a", guard: "#8fd0ff", buff: "#ff9a4a", speed: "#e7f05a" }[t], fill: true });
     } else if (t === "stun") {
-      enemiesOf(u).forEach((v) => { if (dist(u, v) <= r + v.r) { if (p > 0) hurt(u, v, p, el); if (v.alive) { v.fx.stun = Math.max(v.fx.stun, dur); v.dash = null; } } });
+      enemiesOf(u).forEach((v) => { if (dist(u, v) <= r + v.r) { if (p > 0) hurt(u, v, p, el); if (v.alive) { v.fx.stun = Math.max(v.fx.stun, dur); v.dash = null; v.rapid = null; } } });
       B.effects.push({ k: "ring", x: u.x, y: u.y, r, t: 0.3, T: 0.3, c: "#ffe066" });
     }
   }
 
-  function hurt(src, v, power, el) {
+  function hurt(src, v, power, el, brk) {
     if (!v.alive || (v.fx.invuln || 0) > 0) return;
     const atk = src.atk * (1 + (src.fx.buff[1] > 0 ? src.fx.buff[0] : 0));
     let d = atk * power * 100 / (100 + v.def);
     const weak = !!el && WEAK[v.element] === el;
     if (weak) d *= WEAK_RATE;
-    if (v.fx.guard[1] > 0) d *= 1 - clamp(v.fx.guard[0], 0, 0.9);
+    if (brk) { // ガード破り：ガードを無視し、ガード中ならガードを消して大ダメージ
+      if (v.fx.guard[1] > 0) { d *= PS.BREAK_RATE; v.fx.guard = [0, 0]; addText(v.x, v.y - 64, "ガード破り！", "#ff9a4a", 0.9, 14); }
+    } else if (v.fx.guard[1] > 0) d *= 1 - clamp(v.fx.guard[0], 0, 0.9);
     d = Math.max(1, Math.round(d * (0.92 + Math.random() * 0.16)));
     v.hp -= d; src.dmg += d;
     addText(v.x + (Math.random() - 0.5) * 20, v.y - 30, d, weak ? "#ffd24a" : v.team === 0 ? "#ff8a7a" : "#fff", weak ? 0.9 : 0.7, weak ? 20 : 15);
     if (weak) addText(v.x, v.y - 52, "弱点！", "#ffd24a", 0.8, 13);
     if (v.ai) v.ai.hitBy = src;
     if (v.hp <= 0) {
-      v.hp = 0; v.alive = false; v.respawn = RESPAWN; v.dash = null; src.kills++; v.deaths++;
+      v.hp = 0; v.alive = false; v.respawn = v.respawnMax = respawnTime(); v.dash = null; v.rapid = null; src.kills++; v.deaths++;
       B.effects.push({ k: "ring", x: v.x, y: v.y, r: 60, t: 0.5, T: 0.5, c: TEAM_COL[v.team] });
       if (v.isPlayer) addText(v.x, v.y - 50, "倒された…", "#ff6a5a", 1.5, 18);
       if (src.isPlayer) addText(v.x, v.y - 50, "撃破！", "#ffd24a", 1.2, 20);
@@ -535,6 +583,16 @@
     // 陣地で回復
     const b = BASES[u.team];
     if (Math.hypot(u.x - b.x, u.y - b.y) < b.r && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.15 * dt);
+    if (u.rapid) { // 連打の途中は動けない
+      const R = u.rapid; R.t -= dt;
+      if (R.t <= 0) {
+        R.t = PS.RAPID_GAP; R.left--;
+        enemiesOf(u).forEach((v) => { if (inArc(u, v, R.r, R.arc)) hurt(u, v, R.p, R.el); });
+        B.effects.push({ k: "arc", x: u.x, y: u.y, a: u.dir + (Math.random() - 0.5) * 0.3, arc: R.arc, r: R.r, t: 0.1, T: 0.1, c: u.ch.color });
+        if (R.left <= 0) u.rapid = null;
+      }
+      return;
+    }
     if (u.dash) {
       const step = Math.min(u.dash.left, u.dash.spd * dt);
       u.x += Math.cos(u.dash.a) * step; u.y += Math.sin(u.dash.a) * step; u.dash.left -= step;
@@ -577,7 +635,8 @@
   function aiWants(u, eff, tgt, d) {
     const hpR = u.hp / u.maxHp, t = eff.type, r = num(eff.range, 100);
     switch (t) {
-      case "melee": case "spin": case "stun": return tgt && d <= r + tgt.r;
+      case "melee": case "spin": case "stun": case "rapid": return tgt && d <= r + tgt.r;
+      case "break": return tgt && d <= r + tgt.r && (tgt.fx.guard[1] > 0 || Math.random() < 0.3);
       case "shot": return tgt && d <= r * 0.9;
       case "dash": return tgt && d <= r + 30 && d > 40;
       case "backstep": return tgt && d < 90 && u.ch.attack.type === "shot";
@@ -609,7 +668,7 @@
       else if (aiWants(u, u.ch.ha, tgt, d)) act(u, "ha");
       else u.cards.forEach((c, i) => { if (c && c.cd <= 0 && aiWants(u, c.card.ability, tgt, d)) act(u, "card", i); });
     }
-    if (u.dash) return;
+    if (u.dash || u.rapid) return;
     let gx, gy, stopAt = 6;
     const ranged = u.ch.attack.type === "shot", ar = u.ch.attack.range;
     if (hpR < 0.25 && u.ch.role !== "タンク") { gx = BASES[u.team].x; gy = BASES[u.team].y; }
@@ -661,9 +720,10 @@
     B.points.forEach((p) => {
       const inside = [0, 0];
       B.units.forEach((u) => { if (u.alive && Math.hypot(u.x - p.x, u.y - p.y) < PT_R) inside[u.team] += u.ch.capture || 1; });
-      if (inside[0] && inside[1]) { p.contested = true; return; }
+      if (inside[0] && inside[1]) { p.contested = true; p.mult = 0; return; }
       p.contested = false;
       const team = inside[0] ? 0 : inside[1] ? 1 : -1;
+      p.mult = team < 0 ? 0 : inside[team]; p.capTeam = team;
       if (team < 0) return;
       const sign = team === 0 ? 1 : -1, rate = 32 * inside[team];
       const before = p.prog;
@@ -753,6 +813,7 @@
     ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(ratio, 0, 1), 5);
   }
   function draw3d(dt) {
+    if (B.preview) B.preview.dir = previewDir(B.me, B.preview.eff) + (B.preview.back ? Math.PI : 0);
     PS3D.render(B, dt);
     const dpr = cv.width / Math.max(1, cv.clientWidth), w = cv.clientWidth, h = cv.clientHeight;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -771,6 +832,12 @@
       hpBar(0, 0, 50, u.hp / u.maxHp, u.team === 0 ? (u.isPlayer ? "#7ef08a" : "#5fb0ff") : "#ff6060");
       ctx.fillStyle = "#fff"; ctx.font = "700 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#000a"; ctx.strokeText(u.name, 0, -10); ctx.fillText(u.name, 0, -10);
       ctx.restore();
+    });
+    B.points.forEach((p) => {
+      const s = p.contested ? "取り合い中" : p.mult > 1 && (Math.abs(p.prog) < 100 || p.owner !== p.capTeam) ? "×" + p.mult : "";
+      if (!s) return; const q = PS3D.project(p.x, p.y, 0.3, w, h); if (!q.on) return;
+      ctx.font = "900 " + (p.contested ? 16 : 22) + "px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.strokeText(s, q.x, q.y); ctx.fillStyle = p.contested ? "#ffe066" : TEAM_COL[p.capTeam]; ctx.fillText(s, q.x, q.y);
     });
     B.texts.forEach((t) => {
       const q = PS3D.project(t.x, t.y, 2.4, w, h); if (!q.on) return;
@@ -819,6 +886,22 @@
       if (e.k === "arc") { ctx.fillStyle = e.c + "aa"; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.r, e.a - e.arc / 2, e.a + e.arc / 2); ctx.closePath(); ctx.fill(); }
       else { ctx.strokeStyle = e.c; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (e.fill ? 1 : 1.1 - k * 0.1), 0, Math.PI * 2); ctx.stroke(); if (e.fill) { ctx.fillStyle = e.c + "33"; ctx.fill(); } }
       ctx.globalAlpha = 1;
+    });
+    // 押さえているカードの範囲
+    const pv = B.preview;
+    if (pv && me.alive) {
+      const a = previewDir(me, pv.eff) + (pv.back ? Math.PI : 0);
+      ctx.fillStyle = pv.armed ? "#ffd24a66" : pv.sup ? "#7ef08a40" : "#ffe06640"; ctx.strokeStyle = pv.armed ? "#ffd24a" : "#ffe066aa"; ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (pv.k === "arc") { ctx.moveTo(me.x, me.y); ctx.arc(me.x, me.y, pv.r, a - pv.arc / 2, a + pv.arc / 2); ctx.closePath(); }
+      else if (pv.k === "circle") ctx.arc(me.x, me.y, pv.r, 0, Math.PI * 2);
+      else { ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(a); ctx.rect(0, -pv.w / 2, pv.r, pv.w); ctx.restore(); }
+      ctx.fill(); ctx.stroke();
+    }
+    // 拠点を取っている人数（多いほど速い）
+    B.points.forEach((p) => {
+      if (p.mult > 1 && Math.abs(p.prog) < 100 || p.mult > 1 && p.owner !== p.capTeam) { ctx.fillStyle = TEAM_COL[p.capTeam]; ctx.font = "900 26px sans-serif"; ctx.textAlign = "center"; upright(p.x, p.y + 48, () => ctx.fillText("×" + p.mult, 0, 0)); }
+      if (p.contested) { ctx.fillStyle = "#ffe066"; ctx.font = "900 20px sans-serif"; ctx.textAlign = "center"; upright(p.x, p.y - 46, () => ctx.fillText("取り合い中", 0, 0)); }
     });
     // キャラ
     B.units.forEach((u) => {
@@ -905,7 +988,7 @@
       el.style.setProperty("--cd", c.cd > 0 ? clamp(c.cd / c.card.ability.cooldown, 0, 1) : 0);
       el.classList.toggle("ready", c.cd <= 0); el.querySelector("s").textContent = c.cd > 0 ? Math.ceil(c.cd) : "";
     });
-    if (!me.alive && !B.over && flashT <= 0) $("#center-msg").innerHTML = '<span style="font-size:22px">復活まで ' + Math.ceil(me.respawn) + "</span>";
+    if (!me.alive && !B.over && flashT <= 0) $("#center-msg").innerHTML = '<span style="font-size:22px">復活まで ' + Math.ceil(me.respawn) + '秒</span><small>陣地から出なおします</small>';
     else if (me.alive && flashT <= 0 && B.start <= 0 && !B.over && $("#center-msg").innerHTML) $("#center-msg").innerHTML = "";
   }
 

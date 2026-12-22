@@ -12,25 +12,33 @@
   const n = (v, d, lo, hi) => PS.clamp(PS.num(v, d), lo, hi);
   const esc = PS.esc;
 
-  // 能力の種類（カードとキャラの技で共通）。short はカードに出す1文字。
+  // 能力の種類（カードとキャラの技で共通）。short はカードに出す1文字、cat は分類、cd は使い直せるまでの時間の目安（秒）。
+  // 攻撃は5つに分ける：近（前方に一撃が重い・押し返す）／遠（離れた敵に弾）／周（自分の周り）／連（何回も当てる・その間は動けない）／破（ガードを消す）
   PS.TYPES = {
-    melee: { label: "前方攻撃", short: "近", f: ["power", "range"] },
-    spin: { label: "周囲攻撃", short: "近", f: ["power", "range"] },
-    shot: { label: "弾を撃つ", short: "遠", f: ["power", "range", "count"] },
-    dash: { label: "突進攻撃", short: "突", f: ["power", "range"] },
-    backstep: { label: "後ろへ跳ぶ", short: "跳", f: ["range"] },
-    heal: { label: "回復", short: "回", f: ["power", "range", "target"] },
-    guard: { label: "ダメージ軽減", short: "防", f: ["power", "range", "duration", "target"] },
-    buff: { label: "攻撃力アップ", short: "強", f: ["power", "range", "duration", "target"] },
-    speed: { label: "移動速度アップ", short: "速", f: ["power", "range", "duration", "target"] },
-    stun: { label: "スタン", short: "止", f: ["power", "range", "duration"] }
+    melee: { label: "近距離攻撃（前方に強い一撃）", short: "近", cat: "atk", cd: 8, f: ["power", "range"] },
+    shot: { label: "遠距離攻撃（弾を撃つ）", short: "遠", cat: "atk", cd: 10, f: ["power", "range", "count"] },
+    spin: { label: "周囲攻撃（自分の周り）", short: "周", cat: "atk", cd: 12, f: ["power", "range"] },
+    rapid: { label: "連打攻撃（何回も当てる）", short: "連", cat: "atk", cd: 14, f: ["power", "range", "count"] },
+    break: { label: "ガード破り", short: "破", cat: "atk", cd: 12, f: ["power", "range"] },
+    dash: { label: "突進攻撃", short: "突", cat: "atk", cd: 9, f: ["power", "range"] },
+    heal: { label: "回復", short: "回", cat: "sup", cd: 20, f: ["power", "range", "target"] },
+    guard: { label: "防御（ダメージ軽減）", short: "防", cat: "sup", cd: 18, f: ["power", "range", "duration", "target"] },
+    buff: { label: "強化（攻撃力アップ）", short: "強", cat: "sup", cd: 18, f: ["power", "range", "duration", "target"] },
+    speed: { label: "強化（移動速度アップ）", short: "速", cat: "sup", cd: 15, f: ["power", "range", "duration", "target"] },
+    stun: { label: "妨害（動けなくする）", short: "妨", cat: "sup", cd: 16, f: ["power", "range", "duration"] },
+    backstep: { label: "移動（後ろへ跳ぶ）", short: "跳", cat: "sup", cd: 7, f: ["range"] }
   };
+  PS.CATS = { atk: "攻撃", sup: "補助" };
+  PS.RAPID_GAP = 0.14; // 連打の1回ごとの間（秒）
+  PS.BREAK_RATE = 2; // ガード中の敵へのガード破りの倍率
   PS.FIELD_HINT = {
     heal: "威力：最大体力に対する回復の割合（0.3 = 30%）",
     guard: "威力：ダメージを減らす割合（0.5 = 50%）",
     buff: "威力：攻撃力を上げる割合（0.3 = 30%）",
     speed: "威力：移動速度を上げる割合（0.5 = 50%）",
     stun: "威力：0ならダメージなし。範囲：自分からの半径",
+    rapid: "威力：1回あたりの倍率。数：当てる回数（攻撃中は動けない）",
+    break: "威力：攻撃力に掛ける倍率。ガード中の敵には2倍で、ガードを消す",
     backstep: "範囲：跳ぶ距離"
   };
   PS.DEFAULT_HINT = "威力：攻撃力に掛ける倍率（2 = 200%）。範囲：キャラの半径は22";
@@ -38,8 +46,10 @@
   PS.autoDesc = function (a) {
     const who = a.target === "ally" ? "自分と近くの味方" : "自分";
     switch (a.type) {
-      case "melee": return "前方の敵に攻撃力の" + pct(a.power) + "のダメージ";
+      case "melee": return "前方の敵に攻撃力の" + pct(a.power) + "のダメージを与え、押し返す";
       case "spin": return "周りの敵に攻撃力の" + pct(a.power) + "のダメージ";
+      case "rapid": return "前方の敵に" + (a.count || 1) + "回、1回" + pct(a.power) + "のダメージ（攻撃中は動けない）";
+      case "break": return "前方の敵に" + pct(a.power) + "のダメージ。ガードを消し、ガード中の敵には2倍";
       case "shot": return ((a.count || 1) > 1 ? a.count + "発の弾" : "弾") + "を撃ち、当たった敵に" + pct(a.power) + "のダメージ" + (a.pierce ? "（貫通）" : "");
       case "dash": return "前へ突進し、ぶつかった敵に" + pct(a.power) + "のダメージ";
       case "backstep": return "後ろへ跳んで距離を取る";
@@ -67,9 +77,11 @@
   PS.cleanAbility = function (a) {
     a = a || {};
     const t = PS.TYPES[a.type] ? a.type : "melee";
-    const o = { type: t, power: n(a.power, t === "heal" ? 0.2 : 1, 0, 20), range: n(a.range, 100, 10, 1200), cooldown: n(a.cooldown, 10, 0.5, 120) };
+    const o = { type: t, power: n(a.power, t === "heal" ? 0.2 : t === "rapid" ? 0.5 : 1, 0, 20), range: n(a.range, 100, 10, 1200), cooldown: n(a.cooldown, PS.TYPES[t].cd, 0.5, 120) };
     if (["guard", "buff", "speed", "stun"].includes(t)) o.duration = n(a.duration, 3, 0.5, 30);
     if (t === "shot") { o.count = Math.round(n(a.count, 1, 1, 15)); o.spread = n(a.spread, 40, 0, 180); o.speed = n(a.speed, 750, 200, 2000); o.pierce = !!a.pierce; }
+    if (t === "rapid") { o.count = Math.round(n(a.count, 5, 2, 12)); o.range = Math.min(o.range, 220); }
+    if (t === "break") o.range = Math.min(o.range, 220);
     if (["heal", "guard", "buff", "speed"].includes(t)) o.target = a.target === "ally" ? "ally" : "self";
     if (a.arc) o.arc = n(a.arc, 110, 20, 360);
     if (a.name != null) o.name = str(a.name, "スキル", 20);
@@ -86,7 +98,7 @@
       color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#888888", image: img(c.image),
       profile: str(c.profile, "", 400), desc: str(c.desc, "", 200),
       hp: Math.round(n(c.hp, 1000, 1, 99999)), atk: Math.round(n(c.atk, 100, 1, 9999)), def: Math.round(n(c.def, 60, 0, 9999)),
-      spd: Math.round(n(c.spd, 150, 60, 400)), capture: n(c.capture, 1, 0.5, 3),
+      spd: Math.round(n(c.spd, 150, 60, 400)), capture: n(c.capture, role === "スプリンター" ? 2 : 1, 0.5, 3),
       attack: { type: shot ? "shot" : "melee", power: n(at.power, 1, 0.05, 10), range: shot ? n(at.range, 330, 250, 900) : n(at.range, 75, 30, 110), interval: n(at.interval, 0.6, 0.1, 3), arc: n(at.arc, 110, 20, 360), speed: n(at.speed, 800, 200, 2000) },
       hs: Object.assign(PS.cleanAbility(c.hs), { name: str(c.hs && c.hs.name, "ヒーロースキル", 20) }),
       ha: Object.assign(PS.cleanAbility(c.ha), { name: str(c.ha && c.ha.name, "ヒーローアクション", 20) }),

@@ -431,3 +431,6 @@ body.maker-page { overflow: auto; height: auto; min-height: 100%; background: ra
 #joyzone span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11px; color: #ffffffaa; text-shadow: 0 1px 2px #000; }
 @media (orientation: landscape) { #joyzone { width: min(44vh, 260px); height: min(22vh, 130px); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 102px); } }
 @media (orientation: landscape) and (max-height: 400px) { #joyzone { bottom: 84px; } }
+/* 上にスライドして「離せば発動」の状態 */
+.cb-card.armed { box-shadow: 0 0 0 3px #ffd24a, 0 0 16px #ffd24a; }
+#hsg.armed { filter: drop-shadow(0 0 10px #ffd24a); }

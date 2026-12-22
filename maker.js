@@ -14,14 +14,23 @@
   function abilityFields(box, prefix, withName) {
     box.insertAdjacentHTML("beforeend",
       (withName ? '<label class="wide">技の名前<input name="' + prefix + 'name" maxlength="20" placeholder="例：炎の一閃"></label>' : "") +
-      '<label class="wide">能力の種類<select name="' + prefix + 'type">' + Object.keys(PS.TYPES).map((k) => '<option value="' + k + '">' + PS.TYPES[k].label + "</option>").join("") + "</select></label>" +
+      '<label class="wide">能力の種類<select name="' + prefix + 'type">' + Object.keys(PS.CATS).map((cat) => '<optgroup label="' + PS.CATS[cat] + '">' +
+        Object.keys(PS.TYPES).filter((k) => PS.TYPES[k].cat === cat).map((k) => '<option value="' + k + '">' + PS.TYPES[k].short + "：" + PS.TYPES[k].label + "</option>").join("") + "</optgroup>").join("") + "</select></label>" +
       '<label data-f="power">威力<input name="' + prefix + 'power" type="number" value="2" step="0.05"></label>' +
       '<label data-f="range">範囲<input name="' + prefix + 'range" type="number" value="120" step="5"></label>' +
       '<label data-f="duration">秒数<input name="' + prefix + 'duration" type="number" value="4" step="0.5"></label>' +
-      '<label data-f="count">弾の数<input name="' + prefix + 'count" type="number" value="1" min="1" max="15" step="1"></label>' +
+      '<label data-f="count">数（弾・連打の回数）<input name="' + prefix + 'count" type="number" value="1" min="1" max="15" step="1"></label>' +
       '<label data-f="target">対象<select name="' + prefix + 'target"><option value="self">自分</option><option value="ally">自分と味方</option></select></label>' +
       '<label>クールタイム（秒）<input name="' + prefix + 'cooldown" type="number" value="10" min="0.5" step="0.5"></label>' +
       '<p class="wide hint" data-hint="' + prefix + '"></p><p class="wide autodesc" data-desc="' + prefix + '"></p>');
+    // 種類を選んだら、使い直せるまでの時間をその種類の目安にする（あとで手で変えられる）
+    const sel = box.querySelector('[name="' + prefix + 'type"]');
+    sel.addEventListener("change", () => {
+      const T = PS.TYPES[sel.value], f = sel.form; if (!T || !f) return;
+      f[prefix + "cooldown"].value = T.cd;
+      if (sel.value === "rapid") { f[prefix + "count"].value = 5; f[prefix + "power"].value = 0.5; f[prefix + "range"].value = 90; }
+      if (sel.value === "break") { f[prefix + "power"].value = 1.8; f[prefix + "range"].value = 90; }
+    });
   }
   function readAbility(f, p) {
     const t = f[p + "type"].value, fl = PS.TYPES[t].f, a = { type: t, cooldown: num(f[p + "cooldown"].value, 10) };

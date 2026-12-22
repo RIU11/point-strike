@@ -10,7 +10,7 @@ const CAM_AHEAD = 7;       // カメラ：見る位置（キャラの前）
 let renderer = null, scene, camera, C = null;
 const units = new Map();   // ユニット → 人形
 const effects = new Map(); // 効果 → メッシュ
-let bullets = [], points = [];
+let bullets = [], points = [], preview = null;
 const v3 = new THREE.Vector3();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
@@ -54,7 +54,7 @@ function build(B, consts) {
   C = consts;
   // 前のバトルのものを消す
   for (let i = scene.children.length - 1; i >= 0; i--) { const o = scene.children[i]; if (!o.isLight) scene.remove(o); }
-  units.clear(); effects.clear(); bullets = []; points = [];
+  units.clear(); effects.clear(); bullets = []; points = []; preview = null;
   const W = C.W * K, H = C.H * K;
   // 床
   const ft = floorTexture(); ft.repeat.set(C.W / 100, C.H / 100);
@@ -214,6 +214,30 @@ function render(B, dt) {
     m.material.opacity = 0.65 * (e.t / e.T);
     if (e.k !== "arc" && !e.fill) m.scale.setScalar(1.1 - 0.1 * (e.t / e.T));
   });
+  // 押さえているカードの範囲（地面の扇・円・帯）
+  const pv = B.preview;
+  if (!preview) {
+    preview = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: "#ffe066", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    preview.position.y = 0.12; scene.add(preview);
+  }
+  preview.visible = !!(pv && B.me.alive);
+  if (preview.visible) {
+    const key = pv.k + "|" + pv.r + "|" + (pv.arc || 0) + "|" + (pv.w || 0);
+    if (key !== preview.userData.key) {
+      preview.geometry.dispose();
+      const R = pv.r * K;
+      let geo;
+      if (pv.k === "arc") geo = new THREE.CircleGeometry(R, 32, -pv.arc / 2, pv.arc);
+      else if (pv.k === "circle") geo = new THREE.CircleGeometry(R, 48);
+      else { geo = new THREE.PlaneGeometry(R, pv.w * K); geo.translate(R / 2, 0, 0); }
+      geo.rotateX(-Math.PI / 2);
+      preview.geometry = geo; preview.userData.key = key;
+    }
+    preview.position.x = B.me.x * K; preview.position.z = B.me.y * K;
+    preview.rotation.y = -(pv.dir || 0);
+    preview.material.color.set(pv.armed ? "#ffd24a" : pv.sup ? "#7ef08a" : "#ffe066");
+    preview.material.opacity = pv.armed ? 0.5 : 0.3;
+  }
   // カメラ：自分のキャラの後ろ斜め上から、敵の陣地のほう（+x）を見る
   const me = B.me, fx = (me.alive ? me.x : C.BASES[0].x) * K, fz = (me.alive ? me.y : C.BASES[0].y) * K;
   // 縦画面：少し後ろ・高めから。横画面：下にカードバーがあるので、見る位置をキャラに近づけてキャラを画面の上寄りにする
