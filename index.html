@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101826">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ポイントストライク</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- タイトル -->
+  <section id="scr-title" class="screen active">
+    <div class="title-box">
+      <h1>POINT<br>STRIKE</h1>
+      <p class="sub">ポイントストライク ― 3対3 拠点バトル</p>
+      <div class="menu">
+        <button class="btn big" data-go="char">バトルへ</button>
+        <button class="btn" data-go="deck">デッキ編成</button>
+        <a class="btn" href="maker.html">キャラ・カード作成</a>
+        <button class="btn ghost" data-go="howto">遊び方</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 遊び方 -->
+  <section id="scr-howto" class="screen">
+    <header class="bar"><button class="btn ghost sm" data-go="title">← もどる</button><h2>遊び方</h2></header>
+    <div class="scroll howto">
+      <p>3対3で、ステージの3つの拠点（A・B・C）を取り合います。制限時間3分が終わったとき、<b>多く拠点を持っているチームの勝ち</b>です。同じ数なら、拠点を持っていた時間の合計で決まります。</p>
+      <p>拠点の円の中に、自分のチームだけがいると拠点を取れます。敵もいると止まります。スプリンターは2倍の速さで取れます。</p>
+      <p>倒されると、6秒後に自分の陣地で復活します。陣地の中では体力が回復します。</p>
+      <h3>操作（スマホ）</h3>
+      <p>画面の左半分をドラッグ：移動<br>攻撃ボタン：押している間、近くの敵を自動でねらって攻撃<br>HA：ヒーローアクション<br>下のカードバー：左のHSゲージが満タンでタップするとヒーロースキル。カードは上にスライドすると能力を使えます。</p>
+      <h3>操作（パソコン）</h3>
+      <p>WASD／矢印：移動　J：攻撃　K：HS　L：HA　1〜4：カード</p>
+    </div>
+  </section>
+
+  <!-- キャラ選択 -->
+  <section id="scr-char" class="screen">
+    <header class="bar"><button class="btn ghost sm" data-go="title">← もどる</button><h2>キャラ選択</h2><button class="btn sm" id="char-next">次へ（デッキ）</button></header>
+    <div class="char-wrap">
+      <div id="char-list" class="char-list"></div>
+      <div id="char-info" class="char-info"></div>
+    </div>
+  </section>
+
+  <!-- デッキ編成 -->
+  <section id="scr-deck" class="screen">
+    <header class="bar"><button class="btn ghost sm" id="deck-back">← もどる</button><h2>デッキ編成</h2><button class="btn sm hot" id="deck-start">出撃！</button></header>
+    <div class="deck-wrap">
+      <div class="deck-left">
+        <div id="deck-slots" class="deck-slots"></div>
+        <div id="deck-stats" class="deck-stats"></div>
+      </div>
+      <div class="deck-right">
+        <div class="deck-help">スロットを選んでから、カードをタップ。もう一度タップで外せます。</div>
+        <div id="card-list" class="card-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- バトル -->
+  <section id="scr-battle" class="screen">
+    <canvas id="cv"></canvas>
+    <canvas id="mini"></canvas>
+    <div id="hud-top">
+      <div class="score blue"><span id="sc-blue">0</span></div>
+      <div class="mid"><div id="timer">3:00</div><div id="pt-row"></div></div>
+      <div class="score red"><span id="sc-red">0</span></div>
+    </div>
+    <button id="b-pause" class="btn ghost sm">Ⅱ</button>
+    <div id="hud-me"><div id="me-name"></div><div class="hpbar"><i id="me-hp"></i></div><div id="me-hptext"></div></div>
+    <div id="touch-left"></div>
+    <div id="joy" class="hidden"><div id="joy-knob"></div></div>
+    <div id="cardbar">
+      <div class="cb-row">
+        <div id="hsg" class="hsg"><div class="hsg-ring"><div id="hsg-ava"></div></div><span class="hsg-lbl">HS</span><span id="hsg-cd" class="hsg-cd"></span></div>
+        <div id="cb-cards" class="cb-cards"></div>
+      </div>
+      <div class="cb-stats"><span>⚔ <b id="st-atk"></b></span><span>🛡 <b id="st-def"></b></span><span>♥ <b id="st-hp"></b></span></div>
+    </div>
+    <div id="pad">
+      <button class="pbtn" id="b-ha"><b>HA</b><s></s></button>
+      <button class="pbtn atk" id="b-atk"><b>攻撃</b></button>
+    </div>
+    <div id="center-msg"></div>
+    <div id="pause-box" class="modal hidden"><div class="modal-in"><h3>一時停止</h3><button class="btn" id="pz-resume">再開</button><button class="btn ghost" id="pz-quit">やめてタイトルへ</button></div></div>
+  </section>
+
+  <!-- リザルト -->
+  <section id="scr-result" class="screen">
+    <div class="result-box">
+      <h1 id="rs-title">勝利</h1>
+      <p id="rs-sub"></p>
+      <table id="rs-table"></table>
+      <div class="menu row"><button class="btn hot" id="rs-again">もう一度</button><button class="btn" data-go="char">キャラを変える</button><button class="btn ghost" data-go="title">タイトルへ</button></div>
+    </div>
+  </section>
+
+  <div id="rotate"><div>📱↻<br>横向きにして遊んでください</div></div>
+</div>
+
+<script src="characters.js"></script>
+<script src="cards.js"></script>
+<script src="common.js"></script>
+<script src="announce.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

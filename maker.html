@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101826">
+<title>ポイントストライク キャラ・カード作成</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="maker-page">
+<header class="bar">
+  <a class="btn ghost sm" href="index.html">← ゲームへ</a>
+  <h2>キャラ・カード作成</h2>
+  <div class="tabs"><button class="tab on" data-tab="char">キャラ</button><button class="tab" data-tab="card">カード</button></div>
+</header>
+
+<main class="mk-main">
+  <!-- キャラ -->
+  <section id="tab-char" class="mk-tab on">
+    <form id="cf" class="mk-form" autocomplete="off">
+      <fieldset><legend>見た目</legend>
+        <label>名前<input name="name" maxlength="16" required placeholder="キャラの名前"></label>
+        <label>ロール<select name="role"></select></label>
+        <label>テーマ色<input name="color" type="color" value="#e86a3c"></label>
+        <label class="wide">画像（なければ色と頭文字で表示）<span class="imgrow"><input name="imagefile" type="file" accept="image/*"><button type="button" class="btn ghost sm" data-clearimg="cf">画像を消す</button></span></label>
+      </fieldset>
+      <fieldset><legend>設定・説明文</legend>
+        <label class="wide">説明文（キャラ選択に出る一言）<textarea name="desc" rows="2" maxlength="200" placeholder="例：炎の剣で敵を切りさく剣士。"></textarea></label>
+        <label class="wide">設定（年齢・性格・背景など）<textarea name="profile" rows="3" maxlength="400" placeholder="自由に書けます"></textarea></label>
+      </fieldset>
+      <fieldset><legend>ステータス</legend>
+        <label>体力<input name="hp" type="number" value="1000" step="10"></label>
+        <label>攻撃力<input name="atk" type="number" value="100" step="1"></label>
+        <label>防御力<input name="def" type="number" value="60" step="1"></label>
+        <label>速さ<input name="spd" type="number" value="150" step="5"></label>
+        <label>拠点を取る速さ<select name="capture"><option value="1">×1</option><option value="1.5">×1.5</option><option value="2">×2</option></select></label>
+      </fieldset>
+      <fieldset><legend>通常攻撃</legend>
+        <label>種類<select name="atype"><option value="melee">近距離</option><option value="shot">遠距離（弾）</option></select></label>
+        <label>威力<input name="apower" type="number" value="1" step="0.05"></label>
+        <label>射程<input name="arange" type="number" value="75" step="5"></label>
+        <label>攻撃の間隔（秒）<input name="ainterval" type="number" value="0.6" step="0.05"></label>
+      </fieldset>
+      <fieldset id="hs-box"><legend>HS（ヒーロースキル）</legend></fieldset>
+      <fieldset id="ha-box"><legend>HA（ヒーローアクション）</legend></fieldset>
+    </form>
+    <aside class="mk-side">
+      <div class="mk-head">プレート（キャラ選択でこう表示されます）</div>
+      <div id="cprev"></div>
+      <div class="mk-btns"><button class="btn hot" id="c-save">保存</button><button class="btn ghost" id="c-new">新しく作る</button><button class="btn ghost" id="c-del">消す</button></div>
+      <div class="mk-head">作ったキャラ（タップで編集）</div>
+      <div id="clist" class="mk-list"></div>
+    </aside>
+  </section>
+
+  <!-- カード -->
+  <section id="tab-card" class="mk-tab">
+    <form id="kf" class="mk-form" autocomplete="off">
+      <fieldset><legend>カード</legend>
+        <label class="wide">名前<input name="name" maxlength="16" required placeholder="カードの名前"></label>
+        <div class="wide"><div class="lbl">属性</div><div class="seg" id="k-el"></div></div>
+        <div class="wide"><div class="lbl">レアリティ</div><div class="seg" id="k-rr"></div></div>
+        <label class="wide">画像（なければ属性の色で表示）<span class="imgrow"><input name="imagefile" type="file" accept="image/*"><button type="button" class="btn ghost sm" data-clearimg="kf">画像を消す</button></span></label>
+        <label class="wide">説明文<textarea name="desc" rows="2" maxlength="120" placeholder="カードの説明（フレーバー）"></textarea></label>
+      </fieldset>
+      <fieldset><legend>ステータス（キャラに足される）</legend>
+        <label>攻撃力<input name="atk" type="number" value="20" step="1"></label>
+        <label>防御力<input name="def" type="number" value="10" step="1"></label>
+        <label>体力<input name="hp" type="number" value="100" step="10"></label>
+      </fieldset>
+      <fieldset id="kab-box"><legend>能力（バトルで上にスライドして使う）</legend></fieldset>
+    </form>
+    <aside class="mk-side">
+      <div class="mk-head">見本</div>
+      <div id="kprev" class="kprev"></div>
+      <div class="mk-btns"><button class="btn hot" id="k-save">保存</button><button class="btn ghost" id="k-new">新しく作る</button><button class="btn ghost" id="k-del">消す</button></div>
+      <div class="mk-head">作ったカード（タップで編集）</div>
+      <div id="klist" class="mk-list cards"></div>
+    </aside>
+  </section>
+</main>
+
+<div id="share" class="modal hidden"><div class="modal-in">
+  <h3>保存しました</h3>
+  <p class="small">ゲームですぐ使えます。下の文はコピーしました。Claude との会話に貼ると、作成画面の選択肢ではできない能力も作り足せます。</p>
+  <textarea id="share-text" readonly></textarea>
+  <div class="mk-btns"><button class="btn" id="share-copy">もう一度コピー</button><button class="btn ghost" id="share-close">閉じる</button></div>
+</div></div>
+
+<script src="characters.js"></script>
+<script src="cards.js"></script>
+<script src="common.js"></script>
+<script src="maker.js"></script>
+</body>
+</html>
