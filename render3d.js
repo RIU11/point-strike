@@ -132,6 +132,9 @@ function makeDoll(u, C) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.9 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   if (u.isPlayer) {
+    const ar = (u.ch.attack.range + 22) * K;
+    const range = new THREE.Mesh(new THREE.RingGeometry(ar - 0.12, ar, 64), new THREE.MeshBasicMaterial({ color: "#5fe08a", transparent: true, opacity: 0.55, depthWrite: false }));
+    range.rotation.x = -Math.PI / 2; range.position.y = 0.05; g.add(range);
     const me = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.3, 32), new THREE.MeshBasicMaterial({ color: "#ffd24a" }));
     me.rotation.x = -Math.PI / 2; me.position.y = 0.07; g.add(me);
   }
@@ -214,10 +217,12 @@ function render(B, dt) {
   // カメラ：自分のキャラの後ろ斜め上から、敵の陣地のほう（+x）を見る
   const me = B.me, fx = (me.alive ? me.x : C.BASES[0].x) * K, fz = (me.alive ? me.y : C.BASES[0].y) * K;
   // 縦画面：少し後ろ・高めから。横画面：下にカードバーがあるので、見る位置をキャラに近づけてキャラを画面の上寄りにする
-  const tall = camera.aspect < 1;
-  const back = tall ? CAM_BACK * 1.25 : CAM_BACK * 0.95, up = tall ? CAM_UP * 1.2 : CAM_UP * 0.95, ahead = tall ? CAM_AHEAD : 1.5;
-  camPos.set(fx - back, up, fz);
-  camLook.set(fx + ahead, 0, fz);
+  // 視点：B.camYaw（左右の向き）と B.camPitch（高さ）は、半円の外をスライドして変える
+  const tall = camera.aspect < 1, yaw = B.camYaw || 0, pitch = B.camPitch || 1;
+  const back = tall ? CAM_BACK * 1.25 : CAM_BACK * 0.95, up = (tall ? CAM_UP * 1.2 : CAM_UP * 0.95) * pitch, ahead = tall ? CAM_AHEAD : 1.5;
+  const fwx = Math.cos(yaw), fwz = Math.sin(yaw);
+  camPos.set(fx - fwx * back, up, fz - fwz * back);
+  camLook.set(fx + fwx * ahead, 0, fz + fwz * ahead);
   const k = Math.min(1, dt * 8);
   if (!B._camInit) { camera.position.copy(camPos); B._camLook = camLook.clone(); B._camInit = true; }
   camera.position.lerp(camPos, k); B._camLook.lerp(camLook, k);

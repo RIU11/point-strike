@@ -421,3 +421,13 @@ body.maker-page { overflow: auto; height: auto; min-height: 100%; background: ra
 #cv3d.hidden { display: none; }
 #mini.tall { width: 64px; height: 114px; }
 .hm-btn em { font-style: normal; }
+
+/* ===== 操作：下の半円で移動、ほかは視点 ===== */
+#touch-all { position: absolute; inset: 0; z-index: 2; touch-action: none; }
+#joyzone { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(6px, env(safe-area-inset-bottom)) + 112px);
+  width: min(78vw, 330px); height: min(39vw, 165px); border-radius: 999px 999px 0 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 50% 100%, #ffffff10, #ffffff22 70%, #ffffff08 71%); border: 2px solid #ffffff44; border-bottom: 0; }
+#joyzone.on { border-color: #ffc56099; background: radial-gradient(circle at 50% 100%, #ffc56018, #ffc56033 70%, #ffffff08 71%); }
+#joyzone span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11px; color: #ffffffaa; text-shadow: 0 1px 2px #000; }
+@media (orientation: landscape) { #joyzone { width: min(44vh, 260px); height: min(22vh, 130px); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 102px); } }
+@media (orientation: landscape) and (max-height: 400px) { #joyzone { bottom: 84px; } }

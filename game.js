@@ -216,7 +216,7 @@
   const cv = $("#cv"), ctx = cv.getContext("2d"), mini = $("#mini"), mctx = mini.getContext("2d");
   let B = null; // バトルの状態
   let raf = 0, lastT = 0;
-  const input = { mx: 0, my: 0, atk: false, keys: {} };
+  const input = { mx: 0, my: 0, keys: {} };
 
   // 属性：守る側の属性 → 弱点の属性（その属性の攻撃は1.2倍）。無属性に弱点はない。
   const WEAK = { fire: "water", water: "wood", wood: "fire" };
@@ -285,7 +285,7 @@
     buildBar();
     go("battle");
     // 3D表示（使えなければ2D）
-    B.v3d = false;
+    B.v3d = false; B.camYaw = 0; B.camPitch = 1;
     if (store.get("view", "3d") === "3d" && window.PS3D) {
       try { if (!PS3D.ready) PS3D.init($("#cv3d")); PS3D.build(B, { W, H, WALLS, BASES, PT_R, TEAM_COL }); B.v3d = true; }
       catch (err) { console.warn("3Dを使えないので2Dで表示します", err); }
@@ -339,19 +339,30 @@
   });
   const swipeEnd = (e) => { if (!swipe || e.pointerId !== swipe.id) return; swipe.el.style.transform = ""; swipe = null; };
   cbar.addEventListener("pointerup", swipeEnd); cbar.addEventListener("pointercancel", swipeEnd);
-  // 移動：左半分をドラッグ。ほとんど動かさずに長押しすると HA（ヒーローアクション）
+  // 移動：下の半円の中をスライド（長押しで HA）。半円の外をスライドすると視点（カメラ）が回る。
   const HOLD_TIME = 0.45, HOLD_MOVE = 14;
-  const joy = $("#joy"), knob = $("#joy-knob"), tl = $("#touch-left"), haHint = $("#ha-hint");
-  let joyId = null, jx = 0, jy = 0;
+  const joy = $("#joy"), knob = $("#joy-knob"), tl = $("#touch-all"), zone = $("#joyzone"), haHint = $("#ha-hint");
+  let joyId = null, jx = 0, jy = 0, camId = null, cx0 = 0, cy0 = 0;
   const hold = { on: false, t: 0, done: false };
+  function inZone(x, y) { // 半円（下が平ら）の中か
+    const r = zone.getBoundingClientRect(), R = r.width / 2, ox = r.left + R, oy = r.bottom;
+    return y <= oy + 4 && Math.hypot(x - ox, y - oy) <= R;
+  }
   tl.addEventListener("pointerdown", (e) => {
-    if (joyId !== null) return; joyId = e.pointerId; jx = e.clientX; jy = e.clientY;
     try { tl.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても続ける */ }
-    joy.style.left = jx + "px"; joy.style.top = jy + "px"; joy.classList.remove("hidden"); knob.style.transform = "";
-    joy.style.setProperty("--h", 0);
-    hold.on = true; hold.t = 0; hold.done = false;
+    if (joyId === null && inZone(e.clientX, e.clientY)) {
+      joyId = e.pointerId; jx = e.clientX; jy = e.clientY;
+      joy.style.left = jx + "px"; joy.style.top = jy + "px"; joy.classList.remove("hidden"); knob.style.transform = "";
+      joy.style.setProperty("--h", 0); zone.classList.add("on");
+      hold.on = true; hold.t = 0; hold.done = false;
+    } else if (camId === null) { camId = e.pointerId; cx0 = e.clientX; cy0 = e.clientY; }
   });
   tl.addEventListener("pointermove", (e) => {
+    if (e.pointerId === camId && B) { // 視点：左右で向き、上下で高さ
+      B.camYaw = (B.camYaw || 0) + (e.clientX - cx0) * 0.008;
+      B.camPitch = clamp((B.camPitch || 1) + (e.clientY - cy0) * 0.004, 0.45, 1.7);
+      cx0 = e.clientX; cy0 = e.clientY; return;
+    }
     if (e.pointerId !== joyId) return;
     let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy), m = 50;
     if (hold.on && !hold.done && d > HOLD_MOVE) { hold.on = false; joy.style.setProperty("--h", 0); } // 動かしたら移動だけ
@@ -359,7 +370,10 @@
     knob.style.transform = "translate(" + dx + "px," + dy + "px)";
     input.mx = d > 8 ? dx / m : 0; input.my = d > 8 ? dy / m : 0;
   });
-  const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joy.classList.add("hidden"); hold.on = false; };
+  const joyEnd = (e) => {
+    if (e.pointerId === camId) { camId = null; return; }
+    if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joy.classList.add("hidden"); zone.classList.remove("on"); hold.on = false;
+  };
   tl.addEventListener("pointerup", joyEnd); tl.addEventListener("pointercancel", joyEnd);
   // 毎フレーム：長押しの時間を数えて、たまったら HA
   function updateHold(dt) {
@@ -373,15 +387,6 @@
     }
   }
 
-  const pad = $("#pad");
-  pad.addEventListener("pointerdown", (e) => {
-    const b = e.target.closest(".pbtn"); if (!b || !B) return;
-    e.preventDefault(); b.classList.add("pressed");
-    if (b.id === "b-atk") { input.atk = true; try { b.setPointerCapture(e.pointerId); } catch (err) { /* 同上 */ } }
-  });
-  const padUp = (e) => { const b = e.target.closest(".pbtn"); if (b) b.classList.remove("pressed"); if (b && b.id === "b-atk") input.atk = false; };
-  pad.addEventListener("pointerup", padUp); pad.addEventListener("pointercancel", padUp);
-  pad.addEventListener("contextmenu", (e) => e.preventDefault());
 
   addEventListener("keydown", (e) => {
     input.keys[e.code] = true;
@@ -513,7 +518,7 @@
     if (!mx && !my) return;
     const s = speedOf(u);
     u.x += mx * s * dt; u.y += my * s * dt;
-    if (!u.isPlayer || !input.atk || !nearestEnemy(u, u.ch.attack.range + 60)) u.dir = Math.atan2(my, mx);
+    u.dir = Math.atan2(my, mx);
   }
 
   function updateUnit(u, dt) {
@@ -541,10 +546,14 @@
     if (u.isPlayer) {
       let mx = input.mx, my = input.my;
       if (!mx && !my) [mx, my] = keyMove();
-      if (portrait || B.v3d) [mx, my] = [-my, mx]; // 縦画面の2Dと3Dは、画面の上＝敵の陣地のほう
+      if (B.v3d) { // 3D：画面の上＝カメラの向き
+        const yw = B.camYaw || 0, c = Math.cos(yw), sn = Math.sin(yw);
+        [mx, my] = [-my * c - mx * sn, -my * sn + mx * c];
+      } else if (portrait) [mx, my] = [-my, mx]; // 縦画面の2D：画面の上＝敵の陣地のほう
       const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
       moveUnit(u, mx, my, dt);
-      if (input.atk || input.keys.KeyJ) act(u, "attack");
+      // 止まっているときだけ、攻撃の範囲にいる敵を自動で攻撃する
+      if (m < 0.05 && nearestEnemy(u, u.ch.attack.range + 22)) act(u, "attack");
     } else aiUpdate(u, dt);
     collideWalls(u);
   }
@@ -603,13 +612,14 @@
     if (u.dash) return;
     let gx, gy, stopAt = 6;
     const ranged = u.ch.attack.type === "shot", ar = u.ch.attack.range;
-    if (hpR < 0.25 && u.ch.role !== "タンク") { gx = BASES[u.team].x; gy = BASES[u.team].y; tgt && d < ar + 40 && act(u, "attack"); }
+    if (hpR < 0.25 && u.ch.role !== "タンク") { gx = BASES[u.team].x; gy = BASES[u.team].y; }
     else if (tgt) {
       const want = ranged ? ar * 0.7 : ar * 0.6;
       const a = Math.atan2(u.y - tgt.y, u.x - tgt.x);
       if (ranged && d < ar * 0.45) { gx = u.x + Math.cos(a) * 120; gy = u.y + Math.sin(a) * 120; }
       else { gx = tgt.x + Math.cos(a) * want; gy = tgt.y + Math.sin(a) * want; }
-      if (d <= ar + tgt.r) { u.dir = Math.atan2(tgt.y - u.y, tgt.x - u.x); act(u, "attack"); }
+      // 範囲に入ったら止まって攻撃（ガンナーは近づかれすぎたら下がる）
+      if (d <= ar + tgt.r && !(ranged && d < ar * 0.45)) { u.dir = Math.atan2(tgt.y - u.y, tgt.x - u.x); act(u, "attack"); A.lx = u.x; A.ly = u.y; return; }
       stopAt = 10;
     } else { gx = A.goal.x + A.ox; gy = A.goal.y + A.oy; stopAt = 20; }
     let dx = gx - u.x, dy = gy - u.y; const dd = Math.hypot(dx, dy);
@@ -817,6 +827,7 @@
       ctx.globalAlpha = blink ? 0.5 : 1;
       upright(u.x, u.y, () => { ctx.fillStyle = "#0006"; ctx.beginPath(); ctx.ellipse(0, 16, 22, 9, 0, 0, Math.PI * 2); ctx.fill(); });
       if (u.isPlayer) { ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, u.r + 9, 0, Math.PI * 2); ctx.stroke(); }
+      if (u.isPlayer) { ctx.strokeStyle = "#5fe08a88"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, u.ch.attack.range + 22, 0, Math.PI * 2); ctx.stroke(); } // 攻撃の範囲
       if (u.fx.guard[1] > 0) { ctx.strokeStyle = "#8fd0ffaa"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(u.x, u.y, u.r + 5, 0, Math.PI * 2); ctx.stroke(); }
       // 向き
       ctx.fillStyle = TEAM_COL[u.team];

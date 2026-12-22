@@ -78,14 +78,16 @@
   };
   PS.cleanChar = function (c) {
     const at = c.attack || {};
-    const shot = at.type === "shot";
+    // 通常攻撃はロールで決まる：ガンナーだけ遠距離（範囲が広い）、ほかは近距離（範囲は110まで）
+    const role = PS.ROLES.includes(c.role) ? c.role : "アタッカー";
+    const shot = role === "ガンナー";
     return {
-      id: str(c.id, "x" + Date.now().toString(36), 40), name: str(c.name, "名前なし", 16), role: PS.ROLES.includes(c.role) ? c.role : "アタッカー",
+      id: str(c.id, "x" + Date.now().toString(36), 40), name: str(c.name, "名前なし", 16), role,
       color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#888888", image: img(c.image),
       profile: str(c.profile, "", 400), desc: str(c.desc, "", 200),
       hp: Math.round(n(c.hp, 1000, 1, 99999)), atk: Math.round(n(c.atk, 100, 1, 9999)), def: Math.round(n(c.def, 60, 0, 9999)),
       spd: Math.round(n(c.spd, 150, 60, 400)), capture: n(c.capture, 1, 0.5, 3),
-      attack: { type: shot ? "shot" : "melee", power: n(at.power, 1, 0.05, 10), range: n(at.range, shot ? 330 : 75, 30, 900), interval: n(at.interval, 0.6, 0.1, 3), arc: n(at.arc, 110, 20, 360), speed: n(at.speed, 800, 200, 2000) },
+      attack: { type: shot ? "shot" : "melee", power: n(at.power, 1, 0.05, 10), range: shot ? n(at.range, 330, 250, 900) : n(at.range, 75, 30, 110), interval: n(at.interval, 0.6, 0.1, 3), arc: n(at.arc, 110, 20, 360), speed: n(at.speed, 800, 200, 2000) },
       hs: Object.assign(PS.cleanAbility(c.hs), { name: str(c.hs && c.hs.name, "ヒーロースキル", 20) }),
       ha: Object.assign(PS.cleanAbility(c.ha), { name: str(c.ha && c.ha.name, "ヒーローアクション", 20) }),
       custom: !!c.custom

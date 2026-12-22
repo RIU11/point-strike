@@ -88,9 +88,9 @@
       <h3>遊び方</h3>
       <p>3対3で、ステージの3つの拠点（A・B・C）を取り合います。制限時間3分が終わったとき、<b>多く拠点を持っているチームの勝ち</b>です。同じ数なら、拠点を持っていた時間の合計で決まります。</p>
       <p>拠点の円の中に、自分のチームだけがいると拠点を取れます。敵もいると止まります。スプリンターは2倍の速さで取れます。倒されると6秒後に自分の陣地で復活します。陣地の中では体力が回復します。</p>
-      <p><b>操作（スマホ）</b><br>移動エリアをドラッグ：移動／指を動かさずに長押し：HA（ヒーローアクション）<br>攻撃ボタン：押している間、近くの敵を自動でねらって攻撃<br>左のHSゲージが満タンのとき上にスライド：HS（ヒーロースキル）<br>カードを上にスライド：カードの能力／下に引っぱる：その属性に変える</p>
+      <p><b>操作（スマホ）</b><br>下の半円の中をスライド：移動／指を動かさずに長押し：HA（ヒーローアクション）<br>半円の外をスライド：視点を動かす（左右で向き、上下で高さ）<br>攻撃：止まっているときに、攻撃の範囲（足元の緑の輪）にいる敵を自動で攻撃。範囲が広いのはガンナーだけ<br>左のHSゲージが満タンのとき上にスライド：HS（ヒーロースキル）<br>カードを上にスライド：カードの能力／下に引っぱる：その属性に変える</p>
       <p><b>属性</b><br>火の弱点は水、水の弱点は木、木の弱点は火（無属性は弱点なし）。弱点の属性で攻撃するとダメージ1.2倍。</p>
-      <p><b>操作（パソコン）</b><br>WASD／矢印：移動　J：攻撃　K：HS　L：HA　1〜4：カード</p>
+      <p><b>操作（パソコン）</b><br>WASD／矢印：移動（止まると自動で攻撃）　K：HS　L：HA　1〜4：カード</p>
       <button class="btn" data-close>閉じる</button>
     </div></div>
     <div id="md-record" class="modal hidden"><div class="modal-in"><h3>戦績</h3><div id="rec-body"></div><button class="btn" data-close>閉じる</button></div></div>
@@ -110,7 +110,8 @@
     </div>
     <button id="b-pause" class="btn ghost sm">Ⅱ</button>
     <div id="hud-me"><div id="me-name"></div><div class="hpbar"><i id="me-hp"></i></div><div id="me-hptext"></div></div>
-    <div id="touch-left"></div>
+    <div id="touch-all"></div>
+    <div id="joyzone"><span>移動（長押しでHA）</span></div>
     <div id="joy" class="hidden"><div id="joy-knob"></div></div>
     <div id="ha-hint" class="hidden"></div>
     <div id="cardbar">
@@ -119,9 +120,6 @@
         <div id="cb-cards" class="cb-cards"></div>
       </div>
       <div class="cb-stats"><span>⚔ <b id="st-atk"></b></span><span>🛡 <b id="st-def"></b></span><span>♥ <b id="st-hp"></b></span></div>
-    </div>
-    <div id="pad">
-      <button class="pbtn atk" id="b-atk"><b>攻撃</b></button>
     </div>
     <div id="center-msg"></div>
     <div id="pause-box" class="modal hidden"><div class="modal-in"><h3>一時停止</h3><button class="btn" id="pz-resume">再開</button><button class="btn ghost" id="pz-quit">やめてもどる</button></div></div>

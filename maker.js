@@ -104,7 +104,7 @@
     cf.name.value = d.name; cf.role.value = d.role; cf.color.value = d.color; images.char = d.image || ""; cf.imagefile.value = "";
     cf.desc.value = d.desc || ""; cf.profile.value = d.profile || "";
     cf.hp.value = d.hp; cf.atk.value = d.atk; cf.def.value = d.def; cf.spd.value = d.spd; cf.capture.value = String(d.capture || 1);
-    cf.atype.value = d.attack.type; cf.apower.value = d.attack.power; cf.arange.value = d.attack.range; cf.ainterval.value = d.attack.interval;
+    cf.atype.value = d.role === "ガンナー" ? "shot" : "melee"; cf.apower.value = d.attack.power; cf.arange.value = d.attack.range; cf.ainterval.value = d.attack.interval;
     fillAbility(cf, "hs", d.hs); fillAbility(cf, "ha", d.ha);
     $("#c-del").classList.toggle("hidden", !c);
     previewChar(); listChars();
@@ -116,6 +116,8 @@
   }
   cf.addEventListener("input", previewChar);
   cf.addEventListener("change", previewChar);
+  // 通常攻撃の種類はロールで決まる（ガンナーだけ遠距離）
+  cf.role.addEventListener("change", () => { cf.atype.value = cf.role.value === "ガンナー" ? "shot" : "melee"; cf.atype.dispatchEvent(new Event("change")); });
   cf.atype.addEventListener("change", () => { // 種類を変えたら射程の目安に合わせる
     if (cf.atype.value === "shot" && num(cf.arange.value, 0) < 200) { cf.arange.value = 330; cf.apower.value = 0.5; cf.ainterval.value = 0.2; }
     if (cf.atype.value === "melee" && num(cf.arange.value, 0) > 150) { cf.arange.value = 75; cf.apower.value = 1; cf.ainterval.value = 0.6; }

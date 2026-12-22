@@ -36,7 +36,7 @@
         <label>拠点を取る速さ<select name="capture"><option value="1">×1</option><option value="1.5">×1.5</option><option value="2">×2</option></select></label>
       </fieldset>
       <fieldset><legend>通常攻撃</legend>
-        <label>種類<select name="atype"><option value="melee">近距離</option><option value="shot">遠距離（弾）</option></select></label>
+        <label>種類（ロールで決まる）<select name="atype" disabled><option value="melee">近距離（範囲110まで）</option><option value="shot">遠距離（ガンナーだけ。範囲250〜900）</option></select></label>
         <label>威力<input name="apower" type="number" value="1" step="0.05"></label>
         <label>射程<input name="arange" type="number" value="75" step="5"></label>
         <label>攻撃の間隔（秒）<input name="ainterval" type="number" value="0.6" step="0.05"></label>
