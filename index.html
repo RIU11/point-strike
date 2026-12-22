@@ -11,56 +11,90 @@
 <body>
 <div id="app">
 
-  <!-- タイトル -->
-  <section id="scr-title" class="screen active">
-    <div class="title-box">
-      <h1>POINT<br>STRIKE</h1>
-      <p class="sub">ポイントストライク ― 3対3 拠点バトル</p>
-      <div class="menu">
-        <button class="btn big" data-go="char">バトルへ</button>
-        <button class="btn" data-go="deck">デッキ編成</button>
-        <a class="btn" href="maker.html">キャラ・カード作成</a>
-        <button class="btn ghost" data-go="howto">遊び方</button>
-      </div>
-    </div>
-  </section>
+  <!-- メイン（5つのタブ） -->
+  <section id="scr-main" class="screen active">
+    <header id="topbar">
+      <div class="pl" id="pl-box"><div id="pl-ava"></div><div class="pl-txt"><div id="pl-name"></div><div class="pl-rank">RANK <b id="pl-rank">1</b><span class="xpbar"><i id="pl-xp"></i></span></div></div></div>
+      <div class="pl-coin"><span class="coin-ic">C</span><b id="pl-coin">0</b></div>
+    </header>
 
-  <!-- 遊び方 -->
-  <section id="scr-howto" class="screen">
-    <header class="bar"><button class="btn ghost sm" data-go="title">← もどる</button><h2>遊び方</h2></header>
-    <div class="scroll howto">
+    <main id="pages">
+      <!-- ホーム -->
+      <div class="page" id="pg-home">
+        <div class="home-wrap">
+          <div class="home-hero" id="home-hero"></div>
+          <div class="home-menu">
+            <button class="hm-btn" data-modal="howto"><span>？</span>遊び方</button>
+            <a class="hm-btn" href="maker.html"><span>✎</span>キャラ・カード作成</a>
+            <button class="hm-btn" data-modal="record"><span>▤</span>戦績</button>
+            <button class="hm-btn" id="hm-name"><span>✐</span>名前を変える</button>
+            <button class="hm-btn" data-modal="news"><span>!</span>お知らせ</button>
+            <button class="hm-btn hot" data-tab="battle"><span>▶</span>バトルへ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- バトル -->
+      <div class="page" id="pg-battle">
+        <div class="pg-head"><span class="pg-ic">⚔</span>バトル</div>
+        <button class="bt-main" id="bt-start">
+          <span class="bt-rank">RANK <b id="bt-rank">1</b></span>
+          <span class="bt-title">ポイントバトル</span>
+          <span class="bt-sub">3対3で拠点を取り合え！（CPU戦）</span>
+        </button>
+        <div class="bt-me" id="bt-me"></div>
+        <div class="bt-rec" id="bt-rec"></div>
+      </div>
+
+      <!-- ヒーロー -->
+      <div class="page" id="pg-hero">
+        <div class="pg-head"><span class="pg-ic">★</span>ヒーロー選択</div>
+        <div id="hero-plate" class="hero-plate"></div>
+        <div id="hero-list" class="hero-list"></div>
+      </div>
+
+      <!-- カード -->
+      <div class="page" id="pg-card">
+        <div class="pg-head"><span class="pg-ic">▦</span>デッキ編集</div>
+        <div class="deck-box">
+          <div class="deck-title"><b>DECK</b><span>スロットを選んでから、下のカードをタップ</span></div>
+          <div id="deck-slots" class="deck-slots"></div>
+          <div id="deck-total" class="deck-total"></div>
+        </div>
+        <div class="card-tools"><span id="card-count"></span><button class="btn ghost sm" id="card-view">説明を表示</button></div>
+        <div id="card-list" class="card-grid"></div>
+      </div>
+
+      <!-- ガチャ -->
+      <div class="page" id="pg-gacha">
+        <div class="pg-head"><span class="pg-ic">✦</span>カードガチャ</div>
+        <div class="gc-banner"><div class="gc-title">ストライクガチャ</div><div class="gc-sub" id="gc-sub"></div><div class="gc-rate">UR 5%・SR 25%・R 70%</div></div>
+        <div class="gc-btns"><button class="gc-btn" id="gc-10"><b>10連</b><span>C 1000</span></button><button class="gc-btn one" id="gc-1"><b>1回</b><span>C 100</span></button></div>
+        <p class="gc-note">コインはバトルでもらえます（勝ち150・引き分け100・負け80）。同じカードは重ねて +1、+2… になります。</p>
+      </div>
+    </main>
+
+    <nav id="tabbar">
+      <button data-tab="home"><i>⌂</i><span>ホーム</span></button>
+      <button data-tab="battle"><i>⚔</i><span>バトル</span></button>
+      <button data-tab="hero"><i>★</i><span>ヒーロー</span></button>
+      <button data-tab="card"><i>▦</i><span>カード</span></button>
+      <button data-tab="gacha"><i>✦</i><span>ガチャ</span></button>
+    </nav>
+
+    <!-- 小窓 -->
+    <div id="md-howto" class="modal hidden"><div class="modal-in scroll-in">
+      <h3>遊び方</h3>
       <p>3対3で、ステージの3つの拠点（A・B・C）を取り合います。制限時間3分が終わったとき、<b>多く拠点を持っているチームの勝ち</b>です。同じ数なら、拠点を持っていた時間の合計で決まります。</p>
-      <p>拠点の円の中に、自分のチームだけがいると拠点を取れます。敵もいると止まります。スプリンターは2倍の速さで取れます。</p>
-      <p>倒されると、6秒後に自分の陣地で復活します。陣地の中では体力が回復します。</p>
-      <h3>操作（スマホ）</h3>
-      <p>画面の左半分をドラッグ：移動<br>攻撃ボタン：押している間、近くの敵を自動でねらって攻撃<br>HA：ヒーローアクション<br>下のカードバー：左のHSゲージが満タンでタップするとヒーロースキル。カードは上にスライドすると能力を使えます。</p>
-      <h3>操作（パソコン）</h3>
-      <p>WASD／矢印：移動　J：攻撃　K：HS　L：HA　1〜4：カード</p>
-    </div>
-  </section>
-
-  <!-- キャラ選択 -->
-  <section id="scr-char" class="screen">
-    <header class="bar"><button class="btn ghost sm" data-go="title">← もどる</button><h2>キャラ選択</h2><button class="btn sm" id="char-next">次へ（デッキ）</button></header>
-    <div class="char-wrap">
-      <div id="char-list" class="char-list"></div>
-      <div id="char-info" class="char-info"></div>
-    </div>
-  </section>
-
-  <!-- デッキ編成 -->
-  <section id="scr-deck" class="screen">
-    <header class="bar"><button class="btn ghost sm" id="deck-back">← もどる</button><h2>デッキ編成</h2><button class="btn sm hot" id="deck-start">出撃！</button></header>
-    <div class="deck-wrap">
-      <div class="deck-left">
-        <div id="deck-slots" class="deck-slots"></div>
-        <div id="deck-stats" class="deck-stats"></div>
-      </div>
-      <div class="deck-right">
-        <div class="deck-help">スロットを選んでから、カードをタップ。もう一度タップで外せます。</div>
-        <div id="card-list" class="card-list"></div>
-      </div>
-    </div>
+      <p>拠点の円の中に、自分のチームだけがいると拠点を取れます。敵もいると止まります。スプリンターは2倍の速さで取れます。倒されると6秒後に自分の陣地で復活します。陣地の中では体力が回復します。</p>
+      <p><b>操作（スマホ）</b><br>移動エリアをドラッグ：移動／指を動かさずに長押し：HA（ヒーローアクション）<br>攻撃ボタン：押している間、近くの敵を自動でねらって攻撃<br>左のHSゲージが満タンのとき上にスライド：HS（ヒーロースキル）<br>カードを上にスライド：カードの能力／下に引っぱる：その属性に変える</p>
+      <p><b>属性</b><br>火の弱点は水、水の弱点は木、木の弱点は火（無属性は弱点なし）。弱点の属性で攻撃するとダメージ1.2倍。</p>
+      <p><b>操作（パソコン）</b><br>WASD／矢印：移動　J：攻撃　K：HS　L：HA　1〜4：カード</p>
+      <button class="btn" data-close>閉じる</button>
+    </div></div>
+    <div id="md-record" class="modal hidden"><div class="modal-in"><h3>戦績</h3><div id="rec-body"></div><button class="btn" data-close>閉じる</button></div></div>
+    <div id="md-news" class="modal hidden"><div class="modal-in"><h3>お知らせ</h3><div id="news-body">いまはお知らせはありません。</div><button class="btn" data-close>閉じる</button></div></div>
+    <div id="md-gacha" class="modal hidden"><div class="modal-in gc-result"><h3>ガチャ結果</h3><div id="gc-cards" class="gc-cards"></div><button class="btn hot" data-close>OK</button></div></div>
   </section>
 
   <!-- バトル -->
@@ -76,6 +110,7 @@
     <div id="hud-me"><div id="me-name"></div><div class="hpbar"><i id="me-hp"></i></div><div id="me-hptext"></div></div>
     <div id="touch-left"></div>
     <div id="joy" class="hidden"><div id="joy-knob"></div></div>
+    <div id="ha-hint" class="hidden"></div>
     <div id="cardbar">
       <div class="cb-row">
         <div id="hsg" class="hsg"><div class="hsg-ring"><div id="hsg-ava"></div></div><span class="hsg-lbl">HS</span><span id="hsg-cd" class="hsg-cd"></span></div>
@@ -84,11 +119,10 @@
       <div class="cb-stats"><span>⚔ <b id="st-atk"></b></span><span>🛡 <b id="st-def"></b></span><span>♥ <b id="st-hp"></b></span></div>
     </div>
     <div id="pad">
-      <button class="pbtn" id="b-ha"><b>HA</b><s></s></button>
       <button class="pbtn atk" id="b-atk"><b>攻撃</b></button>
     </div>
     <div id="center-msg"></div>
-    <div id="pause-box" class="modal hidden"><div class="modal-in"><h3>一時停止</h3><button class="btn" id="pz-resume">再開</button><button class="btn ghost" id="pz-quit">やめてタイトルへ</button></div></div>
+    <div id="pause-box" class="modal hidden"><div class="modal-in"><h3>一時停止</h3><button class="btn" id="pz-resume">再開</button><button class="btn ghost" id="pz-quit">やめてもどる</button></div></div>
   </section>
 
   <!-- リザルト -->
@@ -97,11 +131,10 @@
       <h1 id="rs-title">勝利</h1>
       <p id="rs-sub"></p>
       <table id="rs-table"></table>
-      <div class="menu row"><button class="btn hot" id="rs-again">もう一度</button><button class="btn" data-go="char">キャラを変える</button><button class="btn ghost" data-go="title">タイトルへ</button></div>
+      <div class="menu row"><button class="btn hot" id="rs-again">もう一度</button><button class="btn" id="rs-back">もどる</button></div>
     </div>
   </section>
 
-  <div id="rotate"><div>📱↻<br>横向きにして遊んでください</div></div>
 </div>
 
 <script src="characters.js"></script>

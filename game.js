@@ -1,4 +1,4 @@
-// ポイントストライク：画面の切りかえ・キャラ選択・デッキ・カード作成・バトル
+// ポイントストライク：5つのタブ（ホーム・バトル・ヒーロー・カード・ガチャ）とバトル
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -8,8 +8,11 @@
   function reload() { CHARS = PS.loadChars(); CARDS = PS.loadCards(); }
 
   // ---------- データ ----------
-  const allCards = () => CARDS;
-  const cardById = (id) => CARDS.find((c) => c.id === id) || null;
+  // 持っているカード（id → 枚数）。作成ページで作ったカードは最初から持っている扱い。
+  const ownedCards = () => store.get("owned", {});
+  const countOf = (c) => Math.max(c.custom ? 1 : 0, ownedCards()[c.id] || 0);
+  const allCards = () => CARDS.filter((c) => countOf(c) > 0);
+  const cardById = (id) => CARDS.find((c) => c.id === id && countOf(c) > 0) || null;
   const charById = (id) => CHARS.find((c) => c.id === id) || CHARS[0];
   const sel = { charId: store.get("char", CHARS[0] && CHARS[0].id), deck: store.get("deck", [null, null, null, null]), slot: 0 };
   function cleanDeck() {
@@ -22,61 +25,129 @@
     s.hp = Math.max(1, s.hp); s.atk = Math.max(1, s.atk); s.def = Math.max(0, s.def);
     return s;
   }
+  // プレイヤー（名前・ランク・コイン・戦績）
+  const player = () => Object.assign({ name: "プレイヤー", coin: 1000, rank: 1, xp: 0, win: 0, lose: 0, draw: 0 }, store.get("player", {}));
+  const savePlayer = (p) => store.set("player", p);
+  const needXp = (rank) => 200 + rank * 50;
 
-  // ---------- 画面 ----------
-  let current = "title";
+  // ---------- 画面（メイン・バトル・リザルト） ----------
+  let current = "main";
   function go(name) {
-    if (name === "char" || name === "deck") reload();
-    if (name === "char") renderChars();
-    if (name === "deck") renderDeck();
     document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === "scr-" + name));
     current = name;
+    if (name === "main") showTab(tab);
   }
-  document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 
-  // キャラ選択
-  function renderChars() {
-    $("#char-list").innerHTML = CHARS.map((c) =>
-      '<div class="ch-tile' + (c.id === sel.charId ? " sel" : "") + '" data-ch="' + esc(c.id) + '">' + PS.avatarHtml(c, 54) +
-      '<div class="nm">' + esc(c.name) + '</div><div class="rl">' + esc(c.role) + (c.custom ? "★" : "") + "</div></div>").join("") +
-      '<a class="ch-tile add" href="maker.html"><div class="ava" style="width:54px;height:54px;background:#ffffff14">＋</div><div class="nm">作る</div><div class="rl">キャラ作成</div></a>';
-    $("#char-info").innerHTML = PS.plateHtml(charById(sel.charId));
+  // ---------- タブ ----------
+  let tab = store.get("tab", "home");
+  function showTab(name) {
+    tab = name; store.set("tab", name);
+    reload(); cleanDeck();
+    document.querySelectorAll("#tabbar [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "pg-" + name));
+    renderTop();
+    ({ home: renderHome, battle: renderBattleTab, hero: renderHero, card: renderDeck, gacha: renderGacha })[name]();
+    $("#pages").scrollTop = 0;
   }
-  $("#char-list").addEventListener("click", (e) => { const t = e.target.closest("[data-ch]"); if (!t) return; sel.charId = t.dataset.ch; store.set("char", sel.charId); renderChars(); });
-  $("#char-next").addEventListener("click", () => { deckFrom = "char"; go("deck"); });
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab]"); if (t) { showTab(t.dataset.tab); return; }
+    const m = e.target.closest("[data-modal]"); if (m) { openModal(m.dataset.modal); return; }
+    const c = e.target.closest("[data-close]"); if (c) c.closest(".modal").classList.add("hidden");
+  });
+  function openModal(name) {
+    if (name === "record") {
+      const p = player(), n = p.win + p.lose + p.draw;
+      $("#rec-body").innerHTML = "<p>バトル " + n + "回<br>勝ち " + p.win + "・負け " + p.lose + "・引き分け " + p.draw +
+        "<br>勝率 " + (n ? Math.round(p.win / n * 100) : 0) + "%</p><p>RANK " + p.rank + "（次まで " + (needXp(p.rank) - p.xp) + "）</p>";
+    }
+    $("#md-" + name).classList.remove("hidden");
+  }
 
-  // デッキ編成
-  let deckFrom = "title";
-  document.querySelector('#scr-title [data-go="deck"]').addEventListener("click", () => { deckFrom = "title"; }, true);
-  $("#deck-back").addEventListener("click", () => go(deckFrom));
+  // 上のバー
+  function renderTop() {
+    const p = player(), ch = charById(sel.charId);
+    $("#pl-ava").innerHTML = PS.avatarHtml(ch, 40);
+    $("#pl-name").textContent = p.name;
+    $("#pl-rank").textContent = p.rank;
+    $("#pl-xp").style.width = clamp(p.xp / needXp(p.rank) * 100, 0, 100) + "%";
+    $("#pl-coin").textContent = p.coin;
+  }
+  $("#hm-name").addEventListener("click", () => {
+    const p = player(), v = prompt("プレイヤー名（12文字まで）", p.name);
+    if (v == null) return; p.name = v.trim().slice(0, 12) || "プレイヤー"; savePlayer(p); renderTop();
+  });
+
+  // ホーム：選んでいるヒーローを大きく
+  function renderHome() {
+    const ch = charById(sel.charId);
+    $("#home-hero").innerHTML = '<div class="hh-ava">' + PS.avatarHtml(ch, 170) + '</div><div class="hh-name">' + esc(ch.name) +
+      '</div><div class="hh-role">' + esc(ch.role) + "</div>" + (ch.desc ? '<div class="hh-desc">' + esc(ch.desc) + "</div>" : "");
+  }
+
+  // バトルタブ
+  function renderBattleTab() {
+    const p = player(), ch = charById(sel.charId), s = statsOf(ch, sel.deck);
+    $("#bt-rank").textContent = p.rank;
+    $("#bt-me").innerHTML = '<div class="bm-head">' + PS.avatarHtml(ch, 48) + "<div><b>" + esc(ch.name) + "</b><br><small>" + esc(ch.role) + "</small></div>" +
+      '<button class="btn ghost sm" data-tab="hero">変更</button></div>' +
+      '<div class="bm-deck">' + sel.deck.map((id) => { const c = id && cardById(id); return c ? PS.cardFaceHtml(c) : '<div class="cface empty"></div>'; }).join("") +
+      '<button class="btn ghost sm" data-tab="card">編集</button></div>' +
+      '<div class="bm-stat"><span>⚔ ' + s.atk + "</span><span>🛡 " + s.def + "</span><span>♥ " + s.hp + "</span><span>属性 " + elementBadge(deckElement(sel.deck)) + "</span></div>";
+    const n = p.win + p.lose + p.draw;
+    $("#bt-rec").textContent = "戦績：" + n + "戦 " + p.win + "勝 " + p.lose + "敗 " + p.draw + "分";
+  }
+  $("#bt-start").addEventListener("click", () => startBattle());
+  const elementBadge = (e) => '<b style="color:' + PS.ELEMENTS[e].color + '">' + PS.ELEMENTS[e].label + "</b>";
+
+  // ヒーロータブ：上にプレート、下にロールごとの一覧
+  function renderHero() {
+    $("#hero-plate").innerHTML = PS.plateHtml(charById(sel.charId));
+    const groups = PS.ROLES.map((r) => [r, CHARS.filter((c) => c.role === r)]).filter((g) => g[1].length);
+    const tile = (c) => '<div class="hr-tile' + (c.id === sel.charId ? " sel" : "") + '" data-ch="' + esc(c.id) + '">' + PS.avatarHtml(c, 60) +
+      '<div class="nm">' + esc(c.name) + "</div>" + (c.custom ? '<span class="hr-tag">自作</span>' : "") + "</div>";
+    $("#hero-list").innerHTML = groups.map((g) => '<div class="hr-role">' + esc(g[0]) + '</div><div class="hr-grid">' + g[1].map(tile).join("") + "</div>").join("") +
+      '<div class="hr-role">オリジナルを作る</div><div class="hr-grid"><a class="hr-tile add" href="maker.html"><div class="ava" style="width:60px;height:60px;background:#ffffff14">＋</div><div class="nm">作る</div></a></div>';
+  }
+  $("#hero-list").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-ch]"); if (!t) return;
+    sel.charId = t.dataset.ch; store.set("char", sel.charId); renderHero(); renderTop();
+  });
+
+  // カードタブ：デッキ4枚＋合計＋持っているカード
+  let cardView = "art";
   function cardHtml(c, extra) {
-    const a = c.ability;
-    return '<div class="card' + (extra || "") + '" data-card="' + esc(c.id) + '">' + PS.cardFaceHtml(c) +
+    const a = c.ability, n = countOf(c);
+    const plus = n > 1 ? '<span class="cplus">+' + (n - 1) + "</span>" : "";
+    const inDeck = sel.deck.includes(c.id) ? '<span class="cin">DECK</span>' : "";
+    if (cardView === "art") return '<div class="cg-item' + (extra || "") + '" data-card="' + esc(c.id) + '">' + PS.cardFaceHtml(c) + plus + inDeck + "</div>";
+    return '<div class="card' + (extra || "") + '" data-card="' + esc(c.id) + '"><div class="cg-item">' + PS.cardFaceHtml(c) + plus + inDeck + "</div>" +
       '<div class="cinfo"><div class="cn">' + esc(c.name) + '</div><div class="cs">攻' + c.atk + " 防" + c.def + " 体" + c.hp + "</div>" +
       '<div class="cd">' + esc(TYPES[a.type].label) + "・" + a.cooldown + "秒：" + esc(a.desc) + "</div>" + (c.desc ? '<div class="cd">' + esc(c.desc) + "</div>" : "") + "</div></div>";
   }
   function elementLine(e) {
     const E = PS.ELEMENTS[e], w = WEAK[e];
-    return '<b style="color:' + E.color + '">' + E.label + "</b>" + (w ? "（弱点：" + PS.ELEMENTS[w].label + "）" : "（弱点なし）") + '<br><span style="opacity:.7;font-size:11px">一番左のカードの属性になります。バトル中にカードを下に引っぱると、その属性に変えられます</span>';
+    return '<b style="color:' + E.color + '">' + E.label + "</b>" + (w ? "（弱点：" + PS.ELEMENTS[w].label + "）" : "（弱点なし）");
   }
   function renderDeck() {
     cleanDeck();
     const ch = charById(sel.charId);
     $("#deck-slots").innerHTML = sel.deck.map((id, i) => {
       const c = id && cardById(id);
-      return '<div class="slot' + (i === sel.slot ? " active" : "") + (c ? " filled" : "") + '" data-slot="' + i + '"' + "" + ">" +
+      return '<div class="slot' + (i === sel.slot ? " active" : "") + (c ? " filled" : "") + '" data-slot="' + i + '">' +
         (c ? PS.cardFaceHtml(c, "fill") : "スロット" + (i + 1) + "<br>（空き）") + "</div>";
     }).join("");
     const s = statsOf(ch, sel.deck);
-    const d = (a, b) => (a - b ? ' <span style="color:#7ef08a">+' + (a - b) + "</span>" : "");
-    $("#deck-stats").innerHTML = "<b>" + esc(ch.name) + "</b>（" + esc(ch.role) + "）でのステータス<br>" +
-      "体力 " + s.hp + d(s.hp, ch.hp) + "<br>攻撃力 " + s.atk + d(s.atk, ch.atk) + "<br>防御力 " + s.def + d(s.def, ch.def) +
-      "<br>属性：" + elementLine(deckElement(sel.deck)) +
-      '<br><span style="opacity:.7">HS：' + esc(ch.hs.name) + "／HA：" + esc(ch.ha.name) + "</span>";
+    const bar = (ic, label, v, max) => '<div class="tot-row"><span>' + ic + " " + label + '</span><span class="tot-bar"><i style="width:' + clamp(v / max * 100, 3, 100) + '%"></i><b>' + v + "</b></span></div>";
+    $("#deck-total").innerHTML = '<div class="tot-head">' + esc(ch.name) + "（" + esc(ch.role) + "）でのデッキ総合力</div>" +
+      bar("⚔", "攻撃", s.atk, 400) + bar("🛡", "防御", s.def, 400) + bar("♥", "体力", s.hp, 4000) +
+      '<div class="tot-el">属性：' + elementLine(deckElement(sel.deck)) + '<br><small>一番左のカードの属性になります。バトル中にカードを下に引っぱると、その属性に変えられます。</small></div>';
     const list = allCards();
+    $("#card-count").textContent = "持っているカード " + list.length + "種類";
+    $("#card-list").className = cardView === "art" ? "card-grid" : "card-list";
     $("#card-list").innerHTML = list.length ? list.map((c) => cardHtml(c, sel.deck.includes(c.id) ? " in" : "")).join("")
-      : '<div class="empty">カードがまだありません。<br>・タイトルの「キャラ・カード作成」で作る<br>・cards.js に書き足す<br>のどちらかで追加できます。カードなしでも出撃できます。</div>';
+      : '<div class="empty">カードがまだありません。<br>・ガチャで引く（cards.js のカード）<br>・ホームの「キャラ・カード作成」で作る<br>のどちらかで増やせます。カードなしでも出撃できます。</div>';
   }
+  $("#card-view").addEventListener("click", () => { cardView = cardView === "art" ? "text" : "art"; $("#card-view").textContent = cardView === "art" ? "説明を表示" : "絵だけ表示"; renderDeck(); });
   $("#deck-slots").addEventListener("click", (e) => {
     const t = e.target.closest("[data-slot]"); if (!t) return;
     const i = +t.dataset.slot;
@@ -90,7 +161,38 @@
     else { sel.deck[sel.slot] = id; const nx = sel.deck.indexOf(null); if (nx >= 0) sel.slot = nx; }
     store.set("deck", sel.deck); renderDeck();
   });
-  $("#deck-start").addEventListener("click", () => startBattle());
+
+  // ガチャ
+  const RATES = [["UR", 0.05], ["SR", 0.25], ["R", 0.70]];
+  function gachaPool() { return CARDS.filter((c) => c.rarity !== "N" || true); }
+  function renderGacha() {
+    const pool = gachaPool();
+    $("#gc-sub").textContent = pool.length ? "出るカード " + pool.length + "種類" : "出るカードがありません";
+    const p = player();
+    $("#gc-1").disabled = !pool.length || p.coin < 100;
+    $("#gc-10").disabled = !pool.length || p.coin < 1000;
+  }
+  function drawOne(pool) {
+    let r = Math.random(), rar = "R";
+    for (const [k, v] of RATES) { if (r < v) { rar = k; break; } r -= v; }
+    const same = pool.filter((c) => (c.rarity === "N" ? "R" : c.rarity) === rar);
+    const from = same.length ? same : pool; // そのレア度のカードがなければ全体から
+    return from[Math.floor(Math.random() * from.length)];
+  }
+  function pull(n) {
+    const pool = gachaPool(), p = player(), cost = n * 100;
+    if (!pool.length || p.coin < cost) return null;
+    p.coin -= cost; savePlayer(p);
+    const o = ownedCards(), got = [];
+    for (let i = 0; i < n; i++) { const c = drawOne(pool); const isNew = !c.custom && !(o[c.id] > 0); o[c.id] = (o[c.id] || 0) + 1; /* この10連の中で先に出たものも数える */ got.push({ c, isNew }); }
+    store.set("owned", o);
+    $("#gc-cards").innerHTML = got.map((g, i) => '<div class="gc-card" style="animation-delay:' + (i * 0.08) + 's">' + PS.cardFaceHtml(g.c) + (g.isNew ? '<span class="gc-new">NEW</span>' : "") + "</div>").join("");
+    $("#md-gacha").classList.remove("hidden");
+    renderTop(); renderGacha();
+    return got;
+  }
+  $("#gc-1").addEventListener("click", () => pull(1));
+  $("#gc-10").addEventListener("click", () => pull(10));
 
   // ======================================================================
   // バトル
@@ -179,10 +281,10 @@
     buildBar();
     go("battle");
     resize();
-    try { if (matchMedia("(pointer: coarse)").matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) { /* 全画面にできない端末では無視 */ }
+    try { if (matchMedia("(pointer: coarse)").matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* 全画面にできない端末では無視 */ }
     cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
   }
-  window.PSDebug = { get B() { return B; }, startBattle, go, sel, allCards };
+  window.PSDebug = { get B() { return B; }, startBattle, go, showTab, sel, allCards, player, pull };
 
   // ---------- 操作 ----------
   // 下のカードバー：左にHSゲージ、右にカード4枚
@@ -194,8 +296,21 @@
       : '<div class="cb-card empty"></div>').join("");
     $("#st-atk").textContent = me.atk; $("#st-def").textContent = me.def; $("#st-hp").textContent = me.maxHp;
   }
-  // HSゲージ：満タンでタップ
-  $("#hsg").addEventListener("pointerdown", (e) => { e.preventDefault(); if (B) act(B.me, "hs"); });
+  // HSゲージ（左のアイコンと周りのゲージ）：満タンのとき上にスライドで HS
+  const hsg = $("#hsg");
+  let hsSwipe = null;
+  hsg.addEventListener("pointerdown", (e) => {
+    if (!B) return; e.preventDefault(); hsSwipe = { id: e.pointerId, y: e.clientY, done: false };
+    try { hsg.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても続ける */ }
+  });
+  hsg.addEventListener("pointermove", (e) => {
+    if (!hsSwipe || e.pointerId !== hsSwipe.id || hsSwipe.done) return;
+    const dy = e.clientY - hsSwipe.y;
+    hsg.style.transform = "translateY(" + clamp(dy, -40, 0) + "px)";
+    if (dy < -36) { hsSwipe.done = true; if (act(B.me, "hs")) { hsg.classList.add("fired"); setTimeout(() => hsg.classList.remove("fired"), 300); } }
+  });
+  const hsEnd = (e) => { if (!hsSwipe || e.pointerId !== hsSwipe.id) return; hsg.style.transform = ""; hsSwipe = null; };
+  hsg.addEventListener("pointerup", hsEnd); hsg.addEventListener("pointercancel", hsEnd);
   // カード：上にスライドで発動
   const cbar = $("#cb-cards");
   let swipe = null;
@@ -213,29 +328,45 @@
   });
   const swipeEnd = (e) => { if (!swipe || e.pointerId !== swipe.id) return; swipe.el.style.transform = ""; swipe = null; };
   cbar.addEventListener("pointerup", swipeEnd); cbar.addEventListener("pointercancel", swipeEnd);
-  const joy = $("#joy"), knob = $("#joy-knob"), tl = $("#touch-left");
+  // 移動：左半分をドラッグ。ほとんど動かさずに長押しすると HA（ヒーローアクション）
+  const HOLD_TIME = 0.45, HOLD_MOVE = 14;
+  const joy = $("#joy"), knob = $("#joy-knob"), tl = $("#touch-left"), haHint = $("#ha-hint");
   let joyId = null, jx = 0, jy = 0;
+  const hold = { on: false, t: 0, done: false };
   tl.addEventListener("pointerdown", (e) => {
     if (joyId !== null) return; joyId = e.pointerId; jx = e.clientX; jy = e.clientY;
-    tl.setPointerCapture(e.pointerId);
+    try { tl.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても続ける */ }
     joy.style.left = jx + "px"; joy.style.top = jy + "px"; joy.classList.remove("hidden"); knob.style.transform = "";
+    joy.style.setProperty("--h", 0);
+    hold.on = true; hold.t = 0; hold.done = false;
   });
   tl.addEventListener("pointermove", (e) => {
     if (e.pointerId !== joyId) return;
     let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy), m = 50;
+    if (hold.on && !hold.done && d > HOLD_MOVE) { hold.on = false; joy.style.setProperty("--h", 0); } // 動かしたら移動だけ
     if (d > m) { dx = dx / d * m; dy = dy / d * m; }
     knob.style.transform = "translate(" + dx + "px," + dy + "px)";
     input.mx = d > 8 ? dx / m : 0; input.my = d > 8 ? dy / m : 0;
   });
-  const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joy.classList.add("hidden"); };
+  const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joy.classList.add("hidden"); hold.on = false; };
   tl.addEventListener("pointerup", joyEnd); tl.addEventListener("pointercancel", joyEnd);
+  // 毎フレーム：長押しの時間を数えて、たまったら HA
+  function updateHold(dt) {
+    if (!B || !hold.on || hold.done) return;
+    hold.t += dt;
+    joy.style.setProperty("--h", clamp(hold.t / HOLD_TIME, 0, 1));
+    if (hold.t >= HOLD_TIME) {
+      hold.done = true;
+      if (act(B.me, "ha")) joy.classList.add("fired"); else joy.classList.add("nope");
+      setTimeout(() => joy.classList.remove("fired", "nope"), 300);
+    }
+  }
 
   const pad = $("#pad");
   pad.addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".pbtn"); if (!b || !B) return;
     e.preventDefault(); b.classList.add("pressed");
-    if (b.id === "b-atk") { input.atk = true; b.setPointerCapture(e.pointerId); }
-    else if (b.id === "b-ha") act(B.me, "ha");
+    if (b.id === "b-atk") { input.atk = true; try { b.setPointerCapture(e.pointerId); } catch (err) { /* 同上 */ } }
   });
   const padUp = (e) => { const b = e.target.closest(".pbtn"); if (b) b.classList.remove("pressed"); if (b && b.id === "b-atk") input.atk = false; };
   pad.addEventListener("pointerup", padUp); pad.addEventListener("pointercancel", padUp);
@@ -263,7 +394,7 @@
   }
   $("#b-pause").addEventListener("click", () => togglePause(true));
   $("#pz-resume").addEventListener("click", () => togglePause(false));
-  $("#pz-quit").addEventListener("click", () => { togglePause(false); cancelAnimationFrame(raf); B = null; go("title"); });
+  $("#pz-quit").addEventListener("click", () => { togglePause(false); cancelAnimationFrame(raf); B = null; go("main"); });
   addEventListener("visibilitychange", () => { if (document.hidden && current === "battle") togglePause(true); });
 
   // ---------- 技の実行 ----------
@@ -399,6 +530,7 @@
     if (u.isPlayer) {
       let mx = input.mx, my = input.my;
       if (!mx && !my) [mx, my] = keyMove();
+      if (portrait) [mx, my] = [-my, mx]; // 縦画面はステージを90度回して表示している
       const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
       moveUnit(u, mx, my, dt);
       if (input.atk || input.keys.KeyJ) act(u, "attack");
@@ -546,7 +678,7 @@
     updateBullets(dt);
     updatePoints(dt);
     B.effects = B.effects.filter((e) => (e.t -= dt) > 0);
-    B.texts = B.texts.filter((t) => { t.t -= dt; t.y -= 30 * dt; return t.t > 0; });
+    B.texts = B.texts.filter((t) => { t.t -= dt; t.dy = (t.dy || 0) - 30 * dt; return t.t > 0; });
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) $("#center-msg").innerHTML = ""; }
     if (B.time <= 0) endBattle();
   }
@@ -563,6 +695,12 @@
     const t = $("#rs-title");
     t.textContent = res === 0 ? "勝利！" : res === 1 ? "敗北…" : "引き分け"; t.className = res === 0 ? "win" : res === 1 ? "lose" : "draw";
     $("#rs-sub").textContent = "拠点 " + o0 + " 対 " + o1 + "（持っていた時間 " + Math.round(B.hold[0]) + "秒 対 " + Math.round(B.hold[1]) + "秒）";
+    // ほうび：コインとランクの経験値
+    const p = player(), coin = res === 0 ? 150 : res === 1 ? 80 : 100, xp = res === 0 ? 100 : res === 1 ? 40 : 60;
+    p.coin += coin; p.xp += xp; if (res === 0) p.win++; else if (res === 1) p.lose++; else p.draw++;
+    let up = false; while (p.xp >= needXp(p.rank)) { p.xp -= needXp(p.rank); p.rank++; up = true; }
+    savePlayer(p);
+    $("#rs-sub").insertAdjacentHTML("beforeend", "<br>コイン +" + coin + "　経験値 +" + xp + (up ? "　<b>RANK UP！ → " + p.rank + "</b>" : ""));
     $("#rs-table").innerHTML = "<tr><th>チーム</th><th>キャラ</th><th>撃破</th><th>倒された</th><th>拠点</th><th>ダメージ</th></tr>" +
       B.units.map((u) => '<tr class="' + (u.isPlayer ? "me" : "") + '"><td class="' + (u.team ? "tr" : "tb") + '">' + (u.team ? "赤" : "青") + "</td><td>" + esc(u.name) + (u.isPlayer ? "（あなた）" : "") +
         "</td><td>" + u.kills + "</td><td>" + u.deaths + "</td><td>" + u.capt + "</td><td>" + u.dmg + "</td></tr>").join("");
@@ -570,14 +708,19 @@
     go("result");
   }
   $("#rs-again").addEventListener("click", () => startBattle());
+  $("#rs-back").addEventListener("click", () => go("main"));
 
   // ---------- 描画 ----------
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
-    mini.width = 300; mini.height = 168;
+    portrait = cv.clientHeight > cv.clientWidth;
+    if (portrait) { mini.width = 168; mini.height = 300; } else { mini.width = 300; mini.height = 168; }
   }
+  let portrait = false, ROT = 0;
   addEventListener("resize", () => { if (current === "battle") resize(); });
+  // 文字や体力バーは、ステージを回していても画面に対してまっすぐ描く
+  function upright(x, y, fn) { ctx.save(); ctx.translate(x, y); ctx.rotate(-ROT); fn(); ctx.restore(); }
 
   const imgCache = {};
   function imageOf(src) { if (!imgCache[src]) { const im = new Image(); im.src = src; imgCache[src] = im; } return imgCache[src]; }
@@ -587,15 +730,18 @@
   }
   function draw() {
     const cw = cv.width, chh = cv.height, me = B.me;
-    const s = Math.min(cw / 1000, chh / 560);
-    const vw = cw / s, vh = chh / s;
+    ROT = portrait ? -Math.PI / 2 : 0;
+    const s = portrait ? Math.min(cw / 620, chh / 1000) : Math.min(cw / 1000, chh / 560);
+    const vw = (portrait ? chh : cw) / s, vh = (portrait ? cw : chh) / s; // ステージの x・y 方向に見える広さ
     const fx = me.alive ? me.x : BASES[0].x, fy = me.alive ? me.y : BASES[0].y;
     const cam = B.cam;
-    cam.x += ((vw >= W ? W / 2 : clamp(fx, vw / 2, W - vw / 2)) - cam.x) * 0.2;
+    // 縦画面は下にカードバーがあるので、その分だけ見る位置を上にずらす（画面の下＝ステージの x が小さい側）
+    const barW = portrait ? 125 * (cv.width / Math.max(1, cv.clientWidth)) / s : 0;
+    cam.x += ((vw - barW >= W ? W / 2 - barW / 2 : clamp(fx - barW / 2, vw / 2 - barW, W - vw / 2)) - cam.x) * 0.2;
     cam.y += ((vh >= H ? H / 2 : clamp(fy, vh / 2, H - vh / 2)) - cam.y) * 0.2;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#070b12"; ctx.fillRect(0, 0, cw, chh);
-    ctx.setTransform(s, 0, 0, s, cw / 2 - cam.x * s, chh / 2 - cam.y * s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(cw / 2, chh / 2); ctx.scale(s, s); ctx.rotate(ROT); ctx.translate(-cam.x, -cam.y);
     // 床
     ctx.fillStyle = "#1b2a38"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 2;
@@ -610,7 +756,7 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, PT_R, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = p.contested ? "#ffe066" : "#ffffff55"; ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.stroke(); ctx.setLineDash([]);
       if (p.prog) { ctx.strokeStyle = TEAM_COL[p.prog > 0 ? 0 : 1]; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(p.x, p.y, PT_R - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(p.prog) / 100); ctx.stroke(); }
-      ctx.fillStyle = "#ffffffcc"; ctx.font = "900 44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(p.id, p.x, p.y);
+      ctx.fillStyle = "#ffffffcc"; ctx.font = "900 44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; upright(p.x, p.y, () => ctx.fillText(p.id, 0, 0));
     });
     // 壁
     WALLS.forEach((w) => { ctx.fillStyle = "#0d151f"; ctx.fillRect(w.x + 4, w.y + 6, w.w, w.h); ctx.fillStyle = "#4a5d73"; ctx.fillRect(w.x, w.y, w.w, w.h); ctx.fillStyle = "#5f7690"; ctx.fillRect(w.x, w.y, w.w, 8); });
@@ -626,7 +772,7 @@
       if (!u.alive) return;
       const blink = (u.fx.invuln || 0) > 0 && Math.floor(performance.now() / 80) % 2;
       ctx.globalAlpha = blink ? 0.5 : 1;
-      ctx.fillStyle = "#0006"; ctx.beginPath(); ctx.ellipse(u.x, u.y + 16, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+      upright(u.x, u.y, () => { ctx.fillStyle = "#0006"; ctx.beginPath(); ctx.ellipse(0, 16, 22, 9, 0, 0, Math.PI * 2); ctx.fill(); });
       if (u.isPlayer) { ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, u.r + 9, 0, Math.PI * 2); ctx.stroke(); }
       if (u.fx.guard[1] > 0) { ctx.strokeStyle = "#8fd0ffaa"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(u.x, u.y, u.r + 5, 0, Math.PI * 2); ctx.stroke(); }
       // 向き
@@ -636,17 +782,19 @@
       ctx.fillStyle = u.ch.color; ctx.strokeStyle = TEAM_COL[u.team]; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       const im = u.ch.image && imageOf(u.ch.image);
-      if (im && im.complete && im.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(u.x, u.y, u.r - 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(im, u.x - u.r, u.y - u.r, u.r * 2, u.r * 2); ctx.restore(); }
-      else { ctx.fillStyle = "#fff"; ctx.font = "900 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(u.name[0], u.x, u.y + 1); }
-      if (u.fx.stun > 0) { ctx.fillStyle = "#ffe066"; ctx.font = "16px sans-serif"; ctx.fillText("★", u.x + Math.cos(performance.now() / 150) * 16, u.y - 30); }
+      if (im && im.complete && im.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(u.x, u.y, u.r - 2, 0, Math.PI * 2); ctx.clip(); ctx.translate(u.x, u.y); ctx.rotate(-ROT); ctx.drawImage(im, -u.r, -u.r, u.r * 2, u.r * 2); ctx.restore(); }
+      else { ctx.fillStyle = "#fff"; ctx.font = "900 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; upright(u.x, u.y, () => ctx.fillText(u.name[0], 0, 1)); }
+      upright(u.x, u.y, () => {
+      if (u.fx.stun > 0) { ctx.fillStyle = "#ffe066"; ctx.font = "16px sans-serif"; ctx.fillText("★", Math.cos(performance.now() / 150) * 16, -30); }
       { // 名前と体力バーの左に、いまの属性
-        const E = PS.ELEMENTS[u.element], er = u.isPlayer ? 11 : 8, ex = u.x - 25 - 4 - er, ey = u.y - 44;
+        const E = PS.ELEMENTS[u.element], er = u.isPlayer ? 11 : 8, ex = -25 - 4 - er, ey = -44;
         ctx.fillStyle = E.color; ctx.strokeStyle = "#000a"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = u.element === "none" ? "#333" : "#fff"; ctx.font = "900 " + (er + 3) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(E.label, ex, ey + 1);
       }
-      hpBar(u.x, u.y - 40, 50, u.hp / u.maxHp, u.team === 0 ? (u.isPlayer ? "#7ef08a" : "#5fb0ff") : "#ff6060");
-      ctx.fillStyle = "#fff"; ctx.font = "700 12px sans-serif"; ctx.fillText(u.name, u.x, u.y - 50);
+      hpBar(0, -40, 50, u.hp / u.maxHp, u.team === 0 ? (u.isPlayer ? "#7ef08a" : "#5fb0ff") : "#ff6060");
+      ctx.fillStyle = "#fff"; ctx.font = "700 12px sans-serif"; ctx.fillText(u.name, 0, -50);
+      });
       ctx.globalAlpha = 1;
     });
     // 弾
@@ -656,18 +804,22 @@
     });
     // 数字
     ctx.textAlign = "center";
-    B.texts.forEach((t) => { ctx.globalAlpha = clamp(t.t / t.T * 1.5, 0, 1); ctx.font = "900 " + t.size + "px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000"; ctx.strokeText(t.s, t.x, t.y); ctx.fillStyle = t.c; ctx.fillText(t.s, t.x, t.y); });
+    B.texts.forEach((t) => { ctx.globalAlpha = clamp(t.t / t.T * 1.5, 0, 1); ctx.font = "900 " + t.size + "px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000"; upright(t.x, t.y, () => { ctx.strokeText(t.s, 0, t.dy || 0); ctx.fillStyle = t.c; ctx.fillText(t.s, 0, t.dy || 0); }); });
     ctx.globalAlpha = 1;
     drawMini();
     drawHud();
   }
   function drawMini() {
-    const sx = mini.width / W, sy = mini.height / H;
+    // 縦画面では、ステージと同じく90度回す（青の陣地が下）
+    const k = portrait ? mini.height / W : mini.width / W;
+    const P = (x, y) => (portrait ? [y * k, (W - x) * k] : [x * k, y * k]);
+    const rect = (x, y, w, h) => { if (portrait) mctx.fillRect(y * k, (W - x - w) * k, h * k, w * k); else mctx.fillRect(x * k, y * k, w * k, h * k); };
+    const dot = (x, y, r) => { const q = P(x, y); mctx.beginPath(); mctx.arc(q[0], q[1], r, 0, Math.PI * 2); mctx.fill(); };
     mctx.clearRect(0, 0, mini.width, mini.height);
     mctx.fillStyle = "#1b2a38cc"; mctx.fillRect(0, 0, mini.width, mini.height);
-    mctx.fillStyle = "#4a5d73"; WALLS.forEach((w) => mctx.fillRect(w.x * sx, w.y * sy, w.w * sx, w.h * sy));
-    B.points.forEach((p) => { mctx.fillStyle = p.owner >= 0 ? TEAM_COL[p.owner] : "#888"; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, PT_R * sx, 0, Math.PI * 2); mctx.fill(); });
-    B.units.forEach((u) => { if (!u.alive) return; mctx.fillStyle = u.isPlayer ? "#ffd24a" : TEAM_COL[u.team]; mctx.beginPath(); mctx.arc(u.x * sx, u.y * sy, u.isPlayer ? 7 : 5, 0, Math.PI * 2); mctx.fill(); });
+    mctx.fillStyle = "#4a5d73"; WALLS.forEach((w) => rect(w.x, w.y, w.w, w.h));
+    B.points.forEach((p) => { mctx.fillStyle = p.owner >= 0 ? TEAM_COL[p.owner] : "#888"; dot(p.x, p.y, PT_R * k); });
+    B.units.forEach((u) => { if (!u.alive) return; mctx.fillStyle = u.isPlayer ? "#ffd24a" : TEAM_COL[u.team]; dot(u.x, u.y, u.isPlayer ? 7 : 5); });
   }
   let hudCache = "";
   function drawHud() {
@@ -683,7 +835,13 @@
     $("#me-hp").style.width = (me.hp / me.maxHp * 100) + "%";
     $("#me-hptext").textContent = me.alive ? Math.ceil(me.hp) + " / " + me.maxHp : "復活まで " + Math.ceil(me.respawn) + "秒";
     const setCd = (el, cd, max) => { if (!el) return; el.style.setProperty("--cd", cd > 0 ? clamp(cd / max, 0, 1) : 0); const sEl = el.querySelector("s"); if (sEl) sEl.textContent = cd > 0 ? Math.ceil(cd) : ""; };
-    setCd($("#b-ha"), me.haCd, me.ch.ha.cooldown);
+    // 長押し HA の案内（移動エリアを触っている間、指の上に出す）
+    if (joyId !== null) {
+      haHint.classList.remove("hidden");
+      haHint.style.left = jx + "px"; haHint.style.top = (jy - 74) + "px";
+      haHint.textContent = "長押し：" + me.ch.ha.name + (me.haCd > 0 ? "（あと" + Math.ceil(me.haCd) + "秒）" : "");
+      haHint.classList.toggle("cd", me.haCd > 0);
+    } else haHint.classList.add("hidden");
     const hsK = me.hsCd > 0 ? 1 - clamp(me.hsCd / me.ch.hs.cooldown, 0, 1) : 1;
     const g = $("#hsg"); g.style.setProperty("--g", hsK); g.classList.toggle("ready", hsK >= 1);
     $("#hsg-cd").textContent = hsK >= 1 ? "" : Math.ceil(me.hsCd);
@@ -700,11 +858,12 @@
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!B) return;
-    if (!B.paused && !B.over) step(dt);
+    if (!B.paused && !B.over) { updateHold(dt); step(dt); }
     draw();
   }
 
   // ---------- はじめに ----------
   cleanDeck();
+  go("main");
   if (window.TTAnnounce) window.TTAnnounce.checkAndShow();
 })();
