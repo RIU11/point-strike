@@ -514,3 +514,98 @@ body.maker-page { overflow: auto; height: auto; min-height: 100%; background: ra
 .hs-cut small { font-size: 11px; font-weight: 700; opacity: .9; }
 .hs-cut b { font-size: 24px; font-weight: 900; letter-spacing: .06em; }
 @keyframes hscut { 0% { opacity: 0; transform: translateX(-100%) skewX(-12deg); } 18% { opacity: 1; transform: translateX(0) skewX(-12deg); } 75% { opacity: 1; transform: translateX(4%) skewX(-12deg); } 100% { opacity: 0; transform: translateX(40%) skewX(-12deg); } }
+
+/* ===================================================================
+   白基調のテーマ（メイン画面：ロビー・5つのタブ・タブバー・お知らせなど）
+   白い地に金の線、文字は黒の太字。バトル画面は今までどおり。
+   =================================================================== */
+#scr-main { --gold: #c9a227; --gold2: #e8c96a; --ink: #111; color: var(--ink); font-weight: 800;
+  background: linear-gradient(180deg, #ffffff, #f6f2e6); }
+#scr-main .modal-in { background: #fff; color: var(--ink); border: 2px solid var(--gold); box-shadow: 0 0 0 4px #fff, 0 0 0 5px var(--gold2), 0 12px 30px #0004; }
+#scr-main .modal { background: #2a220c88; }
+
+/* 上のバー */
+#topbar { background: #fff; border-bottom: 3px double var(--gold); box-shadow: 0 2px 8px #c9a22722; }
+#pl-name { color: var(--ink); }
+.pl-rank { color: var(--ink); } .pl-rank b { color: #8a6a10; }
+.xpbar { background: #eee6cc; border: 1px solid var(--gold2); }
+.pl-coin { background: #fff; border: 2px solid var(--gold); color: var(--ink); font-weight: 900; }
+
+/* タブバー */
+#tabbar { background: #fff; border-top: 3px double var(--gold); }
+#tabbar button { color: var(--ink); font-weight: 900; background: linear-gradient(#ffffff, #f4efe0); border: 1.5px solid var(--gold2); }
+#tabbar button span { font-weight: 900; }
+#tabbar button.on { color: var(--ink); background: linear-gradient(#fff8dc, #f2d77a); border: 2px solid var(--gold); box-shadow: 0 3px 10px #c9a22755, inset 0 0 0 2px #fff; }
+
+/* 見出し */
+.pg-head { color: var(--ink); border-bottom: 2px solid var(--gold); position: relative; }
+.pg-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: var(--gold2); }
+.pg-ic { background: #fff; color: var(--ink); border: 2px solid var(--gold); }
+
+/* ロビー */
+.lobby { background:
+    radial-gradient(ellipse at 50% 64%, #f2d77a55, transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16v32L28 64 0 48V16z M28 64v33' fill='none' stroke='%23c9a227' stroke-opacity='.18' stroke-width='1.5'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #ffffff, #f3eddb); }
+.lobby::after { background: linear-gradient(transparent, #ffffffcc); }
+.lb-name { background: #fff; border: 2px solid var(--gold); box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--gold2); }
+.lb-name b { color: var(--ink); }
+.lb-role { background: var(--ink); color: #fff; }
+.lb-change { color: var(--ink); background: #fff; border: 1.5px solid var(--gold); font-weight: 900; }
+.lb-sbtn { color: var(--ink); background: #fff; border: 1.5px solid var(--gold); font-weight: 900; box-shadow: 0 2px 6px #c9a22733; }
+.lb-sbtn span { color: #8a6a10; }
+.lb-deck { background: #fffffff0; border: 2px solid var(--gold); }
+.lb-deck-head { color: var(--ink); font-weight: 900; } .lb-deck-head em { color: #8a6a10; }
+.lb-cards .cface.empty { border-color: var(--gold2); background: #faf6ea; }
+.lb-battle { color: var(--ink); background: linear-gradient(150deg, #fffbe8, #f6dc84 55%, #e0b440); border: 2px solid #a8841a;
+  box-shadow: 0 0 0 3px #fff inset, 0 5px 0 #a8841a, 0 10px 22px #c9a22755; }
+.lb-battle b { text-shadow: 0 2px 0 #fff; } .lb-battle small { font-weight: 900; } .lb-battle i { color: var(--ink); }
+.lb-battle:active { box-shadow: 0 0 0 3px #fff inset, 0 2px 0 #a8841a; }
+
+/* 共通のボタン（メイン画面の中） */
+#scr-main .btn { color: var(--ink); font-weight: 900; background: linear-gradient(#fffdf4, #f1e2a8); border: 2px solid var(--gold); box-shadow: 0 3px 0 #a8841a; }
+#scr-main .btn.hot { background: linear-gradient(#fff6d0, #e9c457); }
+#scr-main .btn.ghost { background: #fff; border: 1.5px solid var(--gold); box-shadow: none; }
+#scr-main .btn:active { box-shadow: 0 1px 0 #a8841a; }
+
+/* バトルタブ */
+.bt-main { color: var(--ink); background: linear-gradient(135deg, #ffffff, #fbf1cf 60%, #f0d77e); border: 2px solid var(--gold);
+  box-shadow: 0 0 0 4px #fff inset, 0 0 0 5px var(--gold2) inset, 0 6px 16px #c9a22744; }
+.bt-rank { color: #8a6a10; } .bt-title { color: var(--ink); } .bt-sub { color: #333; opacity: 1; }
+.bt-me { background: #fff; border: 1.5px solid var(--gold2); }
+.bm-stat, .bt-rec { color: var(--ink); opacity: 1; font-weight: 800; }
+.cface.empty { border-color: var(--gold2); }
+
+/* ヒーロータブ */
+.hero-plate .plate { background: #fff; color: var(--ink); border: 2px solid var(--gold); box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--gold2); }
+.plate .skill { background: #faf6ea; border-left: 3px solid var(--gold); color: var(--ink); }
+.plate .role, .plate .pdesc { color: #333; }
+.hr-role { color: var(--ink); border-bottom: 2px solid var(--gold2); }
+.hr-tile { background: #fff; border: 2px solid #eee2b8; color: var(--ink); }
+.hr-tile .nm { font-weight: 900; color: var(--ink); }
+.hr-tile.sel { border-color: var(--gold); background: #fff8dc; box-shadow: 0 0 0 2px #fff inset; }
+
+/* カードタブ */
+.deck-box { background: #fff; color: var(--ink); border: 2px solid var(--gold); }
+.deck-title span, .tot-head, .tot-el small, .card-tools { color: #333; opacity: 1; }
+.tot-bar { background: #eee6cc; } .tot-bar b { color: var(--ink); text-shadow: 0 0 2px #fff; }
+.tot-bar i { background: linear-gradient(90deg, #e0b440, #f6dc84); }
+.card { background: #fff; border: 1px solid #eee2b8; border-left-width: 6px; color: var(--ink); }
+.card .rr { color: #8a6a10; } .card .cs, .card .cd { color: #333; opacity: 1; }
+.cg-item.in .cface, .card.in .cface { outline-color: var(--gold); }
+#scr-main .empty { color: #333; opacity: 1; }
+
+/* ガチャ */
+.gc-banner { color: var(--ink); border: 2px solid var(--gold); box-shadow: 0 0 0 4px #fff inset, 0 0 0 5px var(--gold2) inset;
+  background: radial-gradient(circle at 20% 20%, #f6dc8466, transparent 50%), radial-gradient(circle at 80% 70%, #fff2c0, transparent 55%), linear-gradient(135deg, #ffffff, #f8efd2); }
+.gc-title { text-shadow: 0 2px 0 #fff; } .gc-rate { color: #8a6a10; }
+.gc-btn { color: var(--ink); background: #fff; border: 2px solid var(--gold2); }
+.gc-btn span { color: #8a6a10; }
+.gc-btn.one { background: linear-gradient(#fffbe8, #f1d375); border-color: var(--gold); }
+.gc-note { color: #333; opacity: 1; }
+#scr-main .skill b { color: #8a6a10; }
+#scr-main .stat-row { color: var(--ink); }
+#scr-main .stat-row .gauge { background: #eee6cc; }
+#scr-main .stat-row .gauge i { background: linear-gradient(90deg, #e0b440, #c9a227); }
+#scr-main .plate .tag { background: var(--ink); color: #fff; }
+#scr-main .plate .prof { opacity: 1; }
