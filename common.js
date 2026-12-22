@@ -88,6 +88,15 @@
     o.desc = str(a.desc, PS.autoDesc(o), 80);
     return o;
   };
+  // HA（ヒーローアクション）はクールタイムなし。何度でも出せるので、回復と妨害（スタン）は選べない（後ろへ跳ぶにする）
+  PS.HA_NG = ["heal", "stun"];
+  PS.cleanHA = function (h) {
+    h = Object.assign({}, h || {});
+    if (PS.HA_NG.includes(h.type)) h = { type: "backstep", range: 160, name: h.name };
+    const o = PS.cleanAbility(Object.assign({}, h, { cooldown: 0.5 }));
+    o.cooldown = 0; o.name = str(h.name, "ヒーローアクション", 20);
+    return o;
+  };
   PS.cleanChar = function (c) {
     const at = c.attack || {};
     // 通常攻撃はロールで決まる：ガンナーだけ遠距離（範囲が広い）、ほかは近距離（範囲は110まで）
@@ -101,7 +110,7 @@
       spd: Math.round(n(c.spd, 150, 60, 400)), capture: n(c.capture, role === "スプリンター" ? 2 : 1, 0.5, 3),
       attack: { type: shot ? "shot" : "melee", power: n(at.power, 1, 0.05, 10), range: shot ? n(at.range, 330, 250, 900) : n(at.range, 75, 30, 110), interval: n(at.interval, 0.6, 0.1, 3), arc: n(at.arc, 110, 20, 360), speed: n(at.speed, 800, 200, 2000) },
       hs: Object.assign(PS.cleanAbility(c.hs), { name: str(c.hs && c.hs.name, "ヒーロースキル", 20) }),
-      ha: Object.assign(PS.cleanAbility(c.ha), { name: str(c.ha && c.ha.name, "ヒーローアクション", 20) }),
+      ha: PS.cleanHA(c.ha),
       custom: !!c.custom
     };
   };
@@ -138,7 +147,7 @@
       g("体力", c.hp, 1800) + g("攻撃力", c.atk, 130) + g("防御力", c.def, 140) + g("速さ", c.spd, 220) +
       '<div class="skill">通常攻撃：' + atkText(c) + (c.capture !== 1 ? "<br>拠点を取る速さ×" + c.capture : "") + "</div>" +
       '<div class="skill"><b>HS ' + esc(c.hs.name) + "</b>（" + c.hs.cooldown + "秒）<br>" + esc(c.hs.desc) + "</div>" +
-      '<div class="skill"><b>HA ' + esc(c.ha.name) + "</b>（" + c.ha.cooldown + "秒）<br>" + esc(c.ha.desc) + "</div>" +
+      '<div class="skill"><b>HA ' + esc(c.ha.name) + "</b>（長押し・クールタイムなし）<br>" + esc(c.ha.desc) + "</div>" +
       (c.profile ? '<div class="skill prof"><b>設定</b><br>' + esc(c.profile).replace(/\n/g, "<br>") + "</div>" : "") + "</div>";
   };
   // カードの絵（デッキ・作成・バトルで共通）

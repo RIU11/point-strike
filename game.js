@@ -477,7 +477,8 @@
     if (!canAct(u)) return false;
     let eff, cdKey;
     if (kind === "attack") { if (u.atkCd > 0) return false; eff = u.ch.attack; u.atkCd = eff.interval || 0.6; }
-    else if (kind === "hs" || kind === "ha") { cdKey = kind + "Cd"; if (u[cdKey] > 0) return false; eff = u.ch[kind]; u[cdKey] = eff.cooldown; }
+    else if (kind === "hs") { cdKey = "hsCd"; if (u.hsCd > 0) return false; eff = u.ch.hs; u.hsCd = eff.cooldown; }
+    else if (kind === "ha") eff = u.ch.ha; // HA はクールタイムなし（長押しのたびに出せる）
     else { const c = u.cards[idx]; if (!c || c.cd > 0) return false; eff = c.card.ability; c.cd = num(eff.cooldown, 10); }
     const reach = (eff.range || 100) + (eff.type === "dash" ? 60 : 40);
     aimFor(u, Math.max(reach, 160));
@@ -659,7 +660,7 @@
   }
   function aiUpdate(u, dt) {
     const A = u.ai;
-    A.t -= dt;
+    A.t -= dt; A.haT = (A.haT || 0) - dt;
     if (A.t <= 0) {
       A.t = 0.25 + Math.random() * 0.15;
       const look = Math.max(280, u.ch.attack.range + 90);
@@ -675,7 +676,7 @@
     // 技とカード
     if (Math.random() < 0.5) {
       if (aiWants(u, u.ch.hs, tgt, d)) act(u, "hs");
-      else if (aiWants(u, u.ch.ha, tgt, d)) act(u, "ha");
+      else if ((A.haT || 0) <= 0 && aiWants(u, u.ch.ha, tgt, d)) { if (act(u, "ha")) A.haT = 0.9 + Math.random() * 0.8; } // CPU は人の長押しくらいの間をあける
       else u.cards.forEach((c, i) => { if (c && c.cd <= 0 && aiWants(u, c.card.ability, tgt, d)) act(u, "card", i); });
     }
     if (u.dash || u.rapid) return;
@@ -987,8 +988,8 @@
     if (joyId !== null) {
       haHint.classList.remove("hidden");
       haHint.style.left = jx + "px"; haHint.style.top = (jy - 74) + "px";
-      haHint.textContent = "長押し：" + me.ch.ha.name + (me.haCd > 0 ? "（あと" + Math.ceil(me.haCd) + "秒）" : "");
-      haHint.classList.toggle("cd", me.haCd > 0);
+      haHint.textContent = "長押し：" + me.ch.ha.name;
+      haHint.classList.remove("cd");
     } else haHint.classList.add("hidden");
     const hsK = me.hsCd > 0 ? 1 - clamp(me.hsCd / me.ch.hs.cooldown, 0, 1) : 1;
     const g = $("#hsg"); g.style.setProperty("--g", hsK); g.classList.toggle("ready", hsK >= 1);

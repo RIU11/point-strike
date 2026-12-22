@@ -91,6 +91,10 @@
   cf.role.innerHTML = PS.ROLES.map((r) => "<option>" + r + "</option>").join("");
   abilityFields($("#hs-box"), "hs", true);
   abilityFields($("#ha-box"), "ha", true);
+  // HA はクールタイムなし：時間の欄を隠し、回復・妨害は選べなくする
+  { const hb = $("#ha-box"), cd = hb.querySelector('[name="hacooldown"]'); cd.closest("label").classList.add("hidden");
+    PS.HA_NG.forEach((t) => { const o = hb.querySelector('[name="hatype"] option[value="' + t + '"]'); if (o) o.remove(); });
+    hb.insertAdjacentHTML("beforeend", '<p class="wide hint">HA は長押しのたびに出せます（クールタイムなし）。そのため回復と妨害は選べません。</p>'); }
   let charId = null;
   function readChar() {
     return PS.cleanChar({
@@ -109,12 +113,12 @@
     charId = c ? c.id : null;
     const d = c || { name: "", role: "アタッカー", color: "#e86a3c", image: "", desc: "", profile: "", hp: 1000, atk: 100, def: 60, spd: 150, capture: 1,
       attack: { type: "melee", power: 1, range: 75, interval: 0.6 },
-      hs: { name: "", type: "dash", power: 2, range: 220, cooldown: 9 }, ha: { name: "", type: "spin", power: 1.2, range: 100, cooldown: 4 } };
+      hs: { name: "", type: "dash", power: 2, range: 220, cooldown: 9 }, ha: { name: "", type: "spin", power: 1.2, range: 100 } };
     cf.name.value = d.name; cf.role.value = d.role; cf.color.value = d.color; images.char = d.image || ""; cf.imagefile.value = "";
     cf.desc.value = d.desc || ""; cf.profile.value = d.profile || "";
     cf.hp.value = d.hp; cf.atk.value = d.atk; cf.def.value = d.def; cf.spd.value = d.spd; cf.capture.value = String(d.capture || 1);
     cf.atype.value = d.role === "ガンナー" ? "shot" : "melee"; cf.apower.value = d.attack.power; cf.arange.value = d.attack.range; cf.ainterval.value = d.attack.interval;
-    fillAbility(cf, "hs", d.hs); fillAbility(cf, "ha", d.ha);
+    fillAbility(cf, "hs", d.hs); fillAbility(cf, "ha", PS.cleanHA(d.ha));
     $("#c-del").classList.toggle("hidden", !c);
     previewChar(); listChars();
   }
@@ -143,7 +147,7 @@
     share("【ポイントストライク：キャラを作りました】\n" +
       "名前：" + c.name + "（" + c.role + "）\n説明文：" + (c.desc || "なし") + "\n設定：" + (c.profile || "なし") + "\n" +
       "体力" + c.hp + " 攻撃力" + c.atk + " 防御力" + c.def + " 速さ" + c.spd + "\n" +
-      "HS「" + c.hs.name + "」：" + c.hs.desc + "（" + c.hs.cooldown + "秒）\nHA「" + c.ha.name + "」：" + c.ha.desc + "（" + c.ha.cooldown + "秒）\n" +
+      "HS「" + c.hs.name + "」：" + c.hs.desc + "（" + c.hs.cooldown + "秒）\nHA「" + c.ha.name + "」：" + c.ha.desc + "（クールタイムなし）\n" +
       "▼データ\n" + JSON.stringify(noImg(c)));
   });
   $("#c-new").addEventListener("click", () => fillChar(null));
