@@ -29,6 +29,7 @@
             <button class="hm-btn" data-modal="record"><span>▤</span>戦績</button>
             <button class="hm-btn" id="hm-name"><span>✐</span>名前を変える</button>
             <button class="hm-btn" data-modal="news"><span>!</span>お知らせ</button>
+            <button class="hm-btn" id="hm-view"><span>◩</span><em id="hm-view-txt">表示：3D</em></button>
             <button class="hm-btn hot" data-tab="battle"><span>▶</span>バトルへ</button>
           </div>
         </div>
@@ -99,6 +100,7 @@
 
   <!-- バトル -->
   <section id="scr-battle" class="screen">
+    <canvas id="cv3d" class="hidden"></canvas>
     <canvas id="cv"></canvas>
     <canvas id="mini"></canvas>
     <div id="hud-top">
@@ -142,5 +144,6 @@
 <script src="common.js"></script>
 <script src="announce.js"></script>
 <script src="game.js"></script>
+<script type="module" src="render3d.js"></script>
 </body>
 </html>

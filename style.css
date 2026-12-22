@@ -415,3 +415,9 @@ body.maker-page { overflow: auto; height: auto; min-height: 100%; background: ra
 }
 .deck-box .deck-slots { max-width: 400px; }
 .home-hero .ava { max-width: 40vh; max-height: 40vh; }
+
+/* ===== 3D表示 ===== */
+#cv3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#cv3d.hidden { display: none; }
+#mini.tall { width: 64px; height: 114px; }
+.hm-btn em { font-style: normal; }

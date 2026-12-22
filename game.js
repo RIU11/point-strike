@@ -72,6 +72,10 @@
     $("#pl-xp").style.width = clamp(p.xp / needXp(p.rank) * 100, 0, 100) + "%";
     $("#pl-coin").textContent = p.coin;
   }
+  // 表示：3D／2D の切りかえ
+  function viewLabel() { $("#hm-view-txt").textContent = "表示：" + (store.get("view", "3d") === "3d" ? "3D" : "2D"); }
+  $("#hm-view").addEventListener("click", () => { store.set("view", store.get("view", "3d") === "3d" ? "2d" : "3d"); viewLabel(); });
+  viewLabel();
   $("#hm-name").addEventListener("click", () => {
     const p = player(), v = prompt("プレイヤー名（12文字まで）", p.name);
     if (v == null) return; p.name = v.trim().slice(0, 12) || "プレイヤー"; savePlayer(p); renderTop();
@@ -280,6 +284,13 @@
     };
     buildBar();
     go("battle");
+    // 3D表示（使えなければ2D）
+    B.v3d = false;
+    if (store.get("view", "3d") === "3d" && window.PS3D) {
+      try { if (!PS3D.ready) PS3D.init($("#cv3d")); PS3D.build(B, { W, H, WALLS, BASES, PT_R, TEAM_COL }); B.v3d = true; }
+      catch (err) { console.warn("3Dを使えないので2Dで表示します", err); }
+    }
+    $("#cv3d").classList.toggle("hidden", !B.v3d);
     resize();
     try { if (matchMedia("(pointer: coarse)").matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* 全画面にできない端末では無視 */ }
     cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
@@ -530,7 +541,7 @@
     if (u.isPlayer) {
       let mx = input.mx, my = input.my;
       if (!mx && !my) [mx, my] = keyMove();
-      if (portrait) [mx, my] = [-my, mx]; // 縦画面はステージを90度回して表示している
+      if (portrait || B.v3d) [mx, my] = [-my, mx]; // 縦画面の2Dと3Dは、画面の上＝敵の陣地のほう
       const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
       moveUnit(u, mx, my, dt);
       if (input.atk || input.keys.KeyJ) act(u, "attack");
@@ -715,7 +726,10 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
     portrait = cv.clientHeight > cv.clientWidth;
-    if (portrait) { mini.width = 168; mini.height = 300; } else { mini.width = 300; mini.height = 168; }
+    const rotMini = portrait || (B && B.v3d);
+    if (rotMini) { mini.width = 168; mini.height = 300; } else { mini.width = 300; mini.height = 168; }
+    mini.classList.toggle("tall", !!rotMini);
+    if (B && B.v3d && window.PS3D) PS3D.resize(cv.clientWidth, cv.clientHeight);
   }
   let portrait = false, ROT = 0;
   addEventListener("resize", () => { if (current === "battle") resize(); });
@@ -727,6 +741,35 @@
   function hpBar(x, y, w, ratio, col) {
     ctx.fillStyle = "#000a"; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
     ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(ratio, 0, 1), 5);
+  }
+  function draw3d(dt) {
+    PS3D.render(B, dt);
+    const dpr = cv.width / Math.max(1, cv.clientWidth), w = cv.clientWidth, h = cv.clientHeight;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    B.units.forEach((u) => {
+      if (!u.alive) return;
+      const q = PS3D.project(u.x, u.y, 2.9, w, h); if (!q.on) return;
+      const sc = clamp(14 / q.d, 0.6, 1.3);
+      ctx.save(); ctx.translate(q.x, q.y); ctx.scale(sc, sc);
+      if (u.fx.stun > 0) { ctx.fillStyle = "#ffe066"; ctx.font = "16px sans-serif"; ctx.fillText("★", Math.cos(performance.now() / 150) * 16, -26); }
+      const E = PS.ELEMENTS[u.element], er = u.isPlayer ? 11 : 8, ex = -25 - 4 - er, ey = -4;
+      ctx.fillStyle = E.color; ctx.strokeStyle = "#000a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = u.element === "none" ? "#333" : "#fff"; ctx.font = "900 " + (er + 3) + "px sans-serif"; ctx.fillText(E.label, ex, ey + 1);
+      hpBar(0, 0, 50, u.hp / u.maxHp, u.team === 0 ? (u.isPlayer ? "#7ef08a" : "#5fb0ff") : "#ff6060");
+      ctx.fillStyle = "#fff"; ctx.font = "700 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#000a"; ctx.strokeText(u.name, 0, -10); ctx.fillText(u.name, 0, -10);
+      ctx.restore();
+    });
+    B.texts.forEach((t) => {
+      const q = PS3D.project(t.x, t.y, 2.4, w, h); if (!q.on) return;
+      ctx.globalAlpha = clamp(t.t / t.T * 1.5, 0, 1); ctx.font = "900 " + t.size + "px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.strokeText(t.s, q.x, q.y + (t.dy || 0)); ctx.fillStyle = t.c; ctx.fillText(t.s, q.x, q.y + (t.dy || 0));
+    });
+    ctx.globalAlpha = 1;
+    drawMini();
+    drawHud();
   }
   function draw() {
     const cw = cv.width, chh = cv.height, me = B.me;
@@ -811,9 +854,10 @@
   }
   function drawMini() {
     // 縦画面では、ステージと同じく90度回す（青の陣地が下）
-    const k = portrait ? mini.height / W : mini.width / W;
-    const P = (x, y) => (portrait ? [y * k, (W - x) * k] : [x * k, y * k]);
-    const rect = (x, y, w, h) => { if (portrait) mctx.fillRect(y * k, (W - x - w) * k, h * k, w * k); else mctx.fillRect(x * k, y * k, w * k, h * k); };
+    const rot = portrait || B.v3d;
+    const k = rot ? mini.height / W : mini.width / W;
+    const P = (x, y) => (rot ? [y * k, (W - x) * k] : [x * k, y * k]);
+    const rect = (x, y, w, h) => { if (rot) mctx.fillRect(y * k, (W - x - w) * k, h * k, w * k); else mctx.fillRect(x * k, y * k, w * k, h * k); };
     const dot = (x, y, r) => { const q = P(x, y); mctx.beginPath(); mctx.arc(q[0], q[1], r, 0, Math.PI * 2); mctx.fill(); };
     mctx.clearRect(0, 0, mini.width, mini.height);
     mctx.fillStyle = "#1b2a38cc"; mctx.fillRect(0, 0, mini.width, mini.height);
@@ -859,7 +903,7 @@
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!B) return;
     if (!B.paused && !B.over) { updateHold(dt); step(dt); }
-    draw();
+    if (B.v3d) draw3d(dt); else draw();
   }
 
   // ---------- はじめに ----------
