@@ -117,9 +117,11 @@
   function renderHero() {
     $("#hero-plate").innerHTML = PS.plateHtml(charById(sel.charId));
     const groups = PS.ROLES.map((r) => [r, CHARS.filter((c) => c.role === r)]).filter((g) => g[1].length);
-    const tile = (c) => '<div class="hr-tile' + (c.id === sel.charId ? " sel" : "") + '" data-ch="' + esc(c.id) + '">' + PS.avatarHtml(c, 60) +
+    const RI = { "アタッカー": "atk", "タンク": "tank", "ガンナー": "gun", "スプリンター": "spr" };
+    const tile = (c) => '<div class="hr-tile' + (c.id === sel.charId ? " sel" : "") + '" data-ch="' + esc(c.id) + '" style="--cc:' + c.color + '">' +
+      '<span class="hr-bg"></span><span class="hr-ri"><svg class="ic"><use href="#i-r-' + (RI[c.role] || "atk") + '"/></svg></span>' + PS.avatarHtml(c, 56) +
       '<div class="nm">' + esc(c.name) + "</div>" + (c.custom ? '<span class="hr-tag">自作</span>' : "") + "</div>";
-    $("#hero-list").innerHTML = groups.map((g) => '<div class="hr-role">' + esc(g[0]) + '</div><div class="hr-grid">' + g[1].map(tile).join("") + "</div>").join("") +
+    $("#hero-list").innerHTML = groups.map((g) => '<div class="hr-role"><span><svg class="ic"><use href="#i-r-' + (RI[g[0]] || "atk") + '"/></svg>' + esc(g[0]) + '</span></div><div class="hr-grid">' + g[1].map(tile).join("") + "</div>").join("") +
       '<div class="hr-role">オリジナルを作る</div><div class="hr-grid"><a class="hr-tile add" href="maker.html"><div class="ava" style="width:60px;height:60px;background:#ffffff14">＋</div><div class="nm">作る</div></a></div>';
   }
   $("#hero-list").addEventListener("click", (e) => {

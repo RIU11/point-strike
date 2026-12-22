@@ -747,3 +747,74 @@ body.maker-page { overflow: auto; height: auto; min-height: 100%; background: ra
   .lb-side { grid-template-columns: repeat(3, 44px); top: 50px; }
   .lb-sbtn { width: 44px; height: 44px; }
 }
+
+/* ===================================================================
+   細部の作り込み（オリジナル）：カードの枠・ヒーローの札・バトルとガチャの絵
+   =================================================================== */
+/* --- カード：レアリティごとの枠、属性の色の地、光の筋、名前の札 --- */
+.cface { border: 0; padding: 3px; border-radius: 8px; background: linear-gradient(160deg, #e9eef5, #9aa6b8 45%, #f4f7fb 55%, #7d8a9e); box-shadow: 0 2px 5px #0005; }
+.cface.rr-SR { background: linear-gradient(160deg, #fff3c0, #c9a227 40%, #fff6d0 55%, #a8780c); }
+.cface.rr-UR { background: conic-gradient(from 0deg, #ff8af0, #8ae0ff, #b0ff9a, #ffe68a, #ff8af0); animation: urspin 4s linear infinite; }
+@keyframes urspin { to { filter: hue-rotate(360deg); } }
+.cface .cart { inset: 3px; border-radius: 5px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0006, inset 0 0 12px #0006; }
+.cface:not([style*="url("]) .cart { background-image: radial-gradient(circle at 50% 35%, var(--el), var(--eld) 75%) !important; }
+.cface .cart::before { content: ""; position: absolute; inset: 0; opacity: .35;
+  background: repeating-linear-gradient(135deg, #ffffff22 0 4px, transparent 4px 10px), radial-gradient(circle at 50% 38%, #fff6 0 18%, transparent 45%); }
+.cface .cbig { position: relative; text-shadow: 0 2px 0 #0006, 0 0 10px #fff8; }
+.cface .crr { left: 5px; top: 2px; z-index: 2; }
+.cface .cel { right: 5px; top: 5px; z-index: 2; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #0007; }
+.cface .ctype { right: 5px; bottom: 18px; z-index: 2; border-radius: 0; padding: 1px 5px; background: #111; color: #f6dc84;
+  clip-path: polygon(20% 0, 80% 0, 100% 50%, 80% 100%, 20% 100%, 0 50%); }
+.cface .cname { left: 3px; right: 3px; bottom: 3px; z-index: 2; border-radius: 0 0 5px 5px; font-weight: 900; color: #fff;
+  background: linear-gradient(transparent, #000d 40%); padding-top: 6px; }
+.cface.rr-SR .cname { color: #ffe9a8; } .cface.rr-UR .cname { color: #fff; text-shadow: 0 0 4px #ff8af0; }
+.cface .cshine { position: absolute; inset: 3px; z-index: 3; pointer-events: none; border-radius: 5px; overflow: hidden; }
+.cface .cshine::before { content: ""; position: absolute; top: -20%; bottom: -20%; width: 35%; left: -60%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, #ffffff88, transparent); }
+.cface.rr-SR .cshine::before, .cface.rr-UR .cshine::before { animation: cshine 3.2s ease-in-out infinite; }
+@keyframes cshine { 0%, 55% { left: -60%; } 100% { left: 140%; } }
+.cface.empty { background: repeating-linear-gradient(135deg, #fbf6e6 0 6px, #f4ecd2 6px 12px); border: 1.5px dashed var(--gold2, #e8c96a); box-shadow: none; padding: 0; }
+
+/* --- ヒーローの札：キャラの色の地に斜めの線、ロールのアイコン、名前の札 --- */
+.hr-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.hr-tile { overflow: hidden; padding: 12px 4px 0; aspect-ratio: 3 / 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  border: 1px solid var(--gold); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #e8c96a88, 0 3px 8px #8a6a1022; background: #fff; }
+.hr-bg { position: absolute; inset: 3px; border-radius: 9px 9px 0 0; bottom: 26px;
+  background: repeating-linear-gradient(125deg, #ffffff30 0 5px, transparent 5px 12px), radial-gradient(circle at 50% 30%, #ffffffaa, transparent 55%), linear-gradient(160deg, var(--cc), #fff 120%); opacity: .55; }
+.hr-tile .ava { position: relative; z-index: 1; border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--gold, #c9a227), 0 4px 8px #0003; margin-bottom: 6px; }
+.hr-ri { position: absolute; z-index: 2; left: 4px; top: 4px; width: 22px; height: 22px; font-size: 14px; color: #f6dc84; background: #111; display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.hr-tile .nm { position: relative; z-index: 1; align-self: stretch; margin: 0 -4px; padding: 4px 2px 5px; font-size: 12px; color: #fff; background: linear-gradient(#222, #000); border-top: 1.5px solid var(--gold, #c9a227); }
+.hr-tile.sel .nm { color: #f6dc84; }
+.hr-tile.sel::after { bottom: auto; top: 4px; left: auto; right: 4px; transform: none; background: var(--gold, #c9a227); color: #111; font-weight: 900; }
+.hr-tile.add .ava { font-size: 28px; color: #8a6a10; background: #faf6ea !important; }
+.hr-role span { display: inline-flex; align-items: center; gap: 6px; background: #fff; padding: 2px 12px; position: relative; z-index: 1; }
+.hr-role .ic { color: #8a6a10; font-size: 15px; }
+.hr-role::before, .hr-role::after { width: 50%; z-index: 0; }
+
+/* --- バトルタブ：対戦の絵・CPU戦の札・ルールの札 --- */
+.bt-main { min-height: 170px; justify-content: center; }
+.bt-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bt-main > span { position: relative; z-index: 1; }
+.bt-tag { position: absolute !important; left: 14px; top: 12px; font-size: 10px; font-weight: 900; color: #fff; background: #111; padding: 2px 10px;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); }
+.bt-rules { display: flex; gap: 6px; margin-top: 6px; }
+.bt-rules i { font-style: normal; font-size: 11px; font-weight: 900; padding: 2px 10px; background: #fff; border: 1px solid var(--gold); border-radius: 999px; box-shadow: 0 1px 0 #e8c96a; }
+.bm-stat span { display: inline-flex; align-items: center; gap: 4px; background: #faf6ea; border: 1px solid #eadbb0; padding: 2px 8px; border-radius: 6px; }
+
+/* --- ガチャ：回る光・紋章・おすすめの札・コイン --- */
+.gc-banner { background: linear-gradient(135deg, #ffffff, #fbf1cf); padding-top: 18px; }
+.gc-rays { position: absolute; left: 50%; top: 40%; width: 200%; aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 0 !important;
+  background: repeating-conic-gradient(#f6dc8455 0 8deg, transparent 8deg 22deg); animation: lbrays 30s linear infinite;
+  -webkit-mask: radial-gradient(circle, #000 0 15%, transparent 40%); mask: radial-gradient(circle, #000 0 15%, transparent 40%); }
+.gc-emblem { width: 74px; height: 74px; display: block; margin: 0 auto 4px; filter: drop-shadow(0 4px 6px #8a6a1055); animation: gcfloat 3s ease-in-out infinite; }
+@keyframes gcfloat { 50% { transform: translateY(-5px); } }
+.gc-btn { position: relative; overflow: visible; }
+.gc-btn span { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; }
+.gc-btn .coin-ic { width: 18px; height: 18px; font-size: 10px; font-style: normal; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--gold, #c9a227); }
+.gc-ribbon { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 900; color: #fff;
+  background: linear-gradient(#e0483a, #a82418); padding: 2px 12px; clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%); }
+.bt-art { opacity: .55; }
+.bt-main::after { content: ""; position: absolute; left: 18%; right: 18%; top: 22%; bottom: 14%; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, #ffffffee 0 45%, transparent 72%); }

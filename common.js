@@ -154,12 +154,12 @@
   PS.cardFaceHtml = function (c, cls) {
     const el = PS.ELEMENTS[c.element] || PS.ELEMENTS.none;
     const art = c.image ? "background-image:url(" + c.image + ")" : "background:radial-gradient(circle at 50% 35%," + el.color + "," + el.dark + ")";
-    return '<div class="cface ' + (cls || "") + '" style="--el:' + el.color + '" data-card="' + esc(c.id) + '">' +
+    return '<div class="cface rr-' + esc(c.rarity) + " " + (cls || "") + '" style="--el:' + el.color + ";--eld:" + el.dark + '" data-card="' + esc(c.id) + '">' +
       '<div class="cart" style="' + art + '">' + (c.image ? "" : '<span class="cbig">' + esc(c.name[0] || "?") + "</span>") + "</div>" +
       '<span class="crr r-' + esc(c.rarity) + '">' + esc(c.rarity) + "</span>" +
       '<span class="cel">' + el.label + "</span>" +
       '<span class="ctype">' + esc((PS.TYPES[c.ability.type] || {}).short || "") + "</span>" +
-      '<span class="cname">' + esc(c.name) + "</span></div>";
+      '<span class="cname">' + esc(c.name) + '</span><i class="cshine"></i></div>';
   };
 
   // 画像を小さくして保存用の文字列にする

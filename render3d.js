@@ -103,36 +103,138 @@ function build(B, consts) {
   B.units.forEach((u) => units.set(u, makeDoll(u, C)));
 }
 
-// オリジナルの人形：胴・頭・顔の帯・ロールごとの持ち物・足元のチームの輪
+// オリジナルの人形（このゲームのために作った形）
+// 頭・顔（目・まゆ・口）・髪・胴（えり・ベルト・胸の六角形の紋章）・腕・足・ブーツ、ロールごとの装備
+// 前は +x。腕と足は付け根で回せるようにしてあり、歩くとふる。
+const SHADE = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return c; };
 function makeDoll(u, C, target) {
   const g = new THREE.Group();
-  const body = mat(u.ch.color), dark = mat("#1d2433"), skin = mat("#f1d2b8"), team = C.TEAM_COL[u.team];
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.7, 4, 12), body); torso.position.y = 1.05; g.add(torso);
-  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.6, 12), dark); legs.position.y = 0.32; g.add(legs);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), skin); head.position.y = 2.05; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), body); hair.position.y = 2.1; g.add(hair);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.6), mat(team)); visor.position.set(0.38, 2.05, 0); g.add(visor); // 前を向いている目印
-  // ロールごとの持ち物
-  const role = u.ch.role, shot = u.ch.attack.type === "shot";
-  if (role === "タンク") {
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.3, 1.0), mat("#c8d3e0")); sh.position.set(0.6, 1.1, -0.55); g.add(sh);
-    const ham = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.3), dark); ham.position.set(0.5, 1.2, 0.65); g.add(ham);
-  } else if (shot && /弓/.test(u.ch.desc || "")) {
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 6, 16, Math.PI), mat("#8a5a2b")); bow.rotation.set(Math.PI / 2, 0, -Math.PI / 2); bow.position.set(0.55, 1.2, 0.5); g.add(bow);
-  } else if (shot) {
-    [0.5, -0.5].forEach((z) => { const gun = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.18), dark); gun.position.set(0.55, 1.1, z); g.add(gun); });
-  } else if (role === "スプリンター") {
-    [0.45, -0.45].forEach((z) => { const k = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.12), mat("#e6ecf5")); k.position.set(0.6, 1.0, z); g.add(k); });
-  } else {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.3), mat("#e6ecf5")); blade.position.set(0.95, 1.2, 0.55); g.add(blade);
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.5), dark); hilt.position.set(0.15, 1.2, 0.55); g.add(hilt);
-  }
-  // 作成ページの画像：顔に貼る
+  const col = u.ch.color, team = C.TEAM_COL[u.team];
+  const M = {
+    body: mat(col), bodyD: mat(SHADE(col, -0.18)), hair: mat(SHADE(col, -0.08)), hairL: mat(SHADE(col, 0.1)),
+    skin: mat("#f3d6bf"), cloth: mat("#2a3142"), clothL: mat("#3d4760"), gold: mat("#e2b23c", { emissive: "#3a2600" }),
+    white: mat("#f6f7fb"), metal: mat("#c9d3e0"), metalD: mat("#7d8a9e"), eye: new THREE.MeshBasicMaterial({ color: "#1b2030" }),
+    shine: new THREE.MeshBasicMaterial({ color: "#ffffff" }), team: mat(team, { emissive: SHADE(team, -0.35) }), wood: mat("#8a5a2b"), cheek: new THREE.MeshBasicMaterial({ color: "#f2a7a0", transparent: true, opacity: 0.6 })
+  };
+  M.cheek.userData.op = 0.6;
+  const add = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || g).add(o); return o; };
+  // 影
+  add(new THREE.CircleGeometry(0.62, 24), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.22, depthWrite: false }), 0, 0.03, 0).rotation.x = -Math.PI / 2;
+  // 足（付け根で回す）とブーツ
+  const legs = [];
+  [-0.17, 0.17].forEach((z) => {
+    const hip = new THREE.Group(); hip.position.set(0, 0.78, z); g.add(hip);
+    add(new THREE.CylinderGeometry(0.13, 0.12, 0.5, 10), M.cloth, 0, -0.27, 0, hip);
+    add(new THREE.SphereGeometry(0.13, 10, 8), M.clothL, 0.02, -0.5, 0, hip); // ひざ
+    const boot = add(new THREE.BoxGeometry(0.34, 0.2, 0.22), M.bodyD, 0.05, -0.68, 0, hip);
+    add(new THREE.BoxGeometry(0.36, 0.05, 0.24), M.gold, 0.05, -0.58, 0, hip); // ブーツのふち
+    boot.geometry.translate(0, 0, 0);
+    legs.push(hip);
+  });
+  // 胴：上着・前のすそ・ベルト・えり・胸の紋章
+  add(new THREE.CapsuleGeometry(0.36, 0.42, 4, 14), M.body, 0, 1.2, 0);
+  const skirt = add(new THREE.CylinderGeometry(0.38, 0.46, 0.32, 14, 1, true), M.bodyD, 0, 0.86, 0); skirt.material.side = THREE.DoubleSide;
+  add(new THREE.TorusGeometry(0.37, 0.05, 8, 22), M.gold, 0, 0.98, 0).rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.12, 0.12, 0.12), M.gold, 0.37, 0.98, 0); // ベルトの金具
+  add(new THREE.TorusGeometry(0.25, 0.06, 8, 18), M.white, 0, 1.56, 0).rotation.x = Math.PI / 2; // えり
+  const emb = add(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 6), M.team, 0.35, 1.28, 0); emb.rotation.z = Math.PI / 2;
+  const embR = add(new THREE.TorusGeometry(0.11, 0.02, 6, 6), M.gold, 0.37, 1.28, 0); embR.rotation.y = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.03, 0.5, 0.05), M.gold, 0.355, 1.27, 0).visible = false;
+  // 腕（肩で回す）と手
+  const arms = [];
+  [-0.47, 0.47].forEach((z, i) => {
+    const sh = new THREE.Group(); sh.position.set(0, 1.5, z); g.add(sh);
+    add(new THREE.SphereGeometry(0.15, 12, 10), M.body, 0, 0, 0, sh);
+    add(new THREE.CapsuleGeometry(0.1, 0.36, 4, 10), M.body, 0, -0.3, 0, sh);
+    add(new THREE.CylinderGeometry(0.115, 0.115, 0.08, 10), M.gold, 0, -0.5, 0, sh); // そで口
+    add(new THREE.SphereGeometry(0.12, 10, 8), M.skin, 0.02, -0.62, 0, sh);
+    sh.rotation.x = i ? -0.12 : 0.12;
+    arms.push(sh);
+  });
+  // 頭・顔
+  const headG = new THREE.Group(); headG.position.set(0, 2.18, 0); g.add(headG);
+  add(new THREE.SphereGeometry(0.5, 20, 16), M.skin, 0, 0, 0, headG);
+  [-0.18, 0.18].forEach((z) => {
+    const e = add(new THREE.SphereGeometry(0.1, 12, 10), M.eye, 0.43, -0.02, z, headG); e.scale.set(0.55, 1.35, 0.9);
+    add(new THREE.SphereGeometry(0.035, 8, 6), M.shine, 0.48, 0.05, z - 0.03, headG);
+    const br = add(new THREE.BoxGeometry(0.04, 0.035, 0.16), M.eye, 0.44, 0.17, z, headG); br.rotation.x = z > 0 ? 0.15 : -0.15;
+    const ck = add(new THREE.CircleGeometry(0.06, 12), M.cheek, 0.455, -0.14, z * 1.35, headG); ck.rotation.y = Math.PI / 2 - z * 0.9;
+  });
+  add(new THREE.BoxGeometry(0.03, 0.03, 0.12), M.eye, 0.485, -0.2, 0, headG); // 口
+  // 髪：上をおおう帽子形・前髪の房・横の髪・後ろ髪
+  const cap = add(new THREE.SphereGeometry(0.54, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), M.hair, -0.03, 0.04, 0, headG);
+  cap.rotation.z = 0.12;
+  [-0.26, -0.09, 0.09, 0.26].forEach((z, i) => {
+    const b = add(new THREE.ConeGeometry(0.13, 0.36, 8), i % 2 ? M.hairL : M.hair, 0.38, 0.26, z, headG);
+    b.rotation.set(z * 0.8, 0, Math.PI - 0.45);
+  });
+  [-0.46, 0.46].forEach((z) => { const sd = add(new THREE.ConeGeometry(0.14, 0.5, 8), M.hair, 0.06, -0.1, z, headG); sd.rotation.set(0, 0, Math.PI); });
+  const back = add(new THREE.SphereGeometry(0.42, 14, 10), M.hair, -0.18, -0.08, 0, headG); back.scale.set(0.8, 1.05, 1.05);
+  // 作成ページの画像：顔に丸く貼る（目の代わり）
   if (u.ch.image) {
     const tx = new THREE.TextureLoader().load(u.ch.image); tx.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ map: tx }));
-    face.rotation.y = Math.PI / 2; face.position.set(0.43, 2.05, 0); g.add(face);
+    const face = add(new THREE.CircleGeometry(0.36, 24), new THREE.MeshBasicMaterial({ map: tx }), 0.505, -0.03, 0, headG); face.rotation.y = Math.PI / 2;
+    const fr = add(new THREE.TorusGeometry(0.36, 0.03, 6, 24), M.gold, 0.505, -0.03, 0, headG); fr.rotation.y = Math.PI / 2;
   }
+  // ロールごとの装備（右手＝+z、左手＝-z）
+  const role = u.ch.role, shot = u.ch.attack.type === "shot", bow = shot && /弓/.test(u.ch.desc || "");
+  const R = arms[1], L = arms[0];
+  const pad = (z) => { const p = add(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.metal, 0, 1.58, z); p.scale.set(1, 0.7, 1); add(new THREE.TorusGeometry(0.2, 0.025, 6, 16), M.gold, 0, 1.6, z).rotation.x = Math.PI / 2; };
+  if (role === "タンク") {
+    pad(-0.48); pad(0.48);
+    // かぶと
+    const helm = add(new THREE.SphereGeometry(0.56, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), M.metal, -0.02, 0.06, 0, headG);
+    add(new THREE.TorusGeometry(0.53, 0.04, 8, 24), M.gold, -0.02, 0.06, 0, headG).rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.5, 0.1, 0.08), M.team, 0, 0.5, 0, headG);
+    // 大盾（左手）
+    const sh = new THREE.Group(); sh.position.set(0.25, -0.5, -0.12); L.add(sh);
+    add(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 6), M.metal, 0, 0, 0, sh).rotation.z = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.6, 0.05, 6, 6), M.gold, 0.06, 0, 0, sh).rotation.y = Math.PI / 2;
+    const se = add(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 6), M.team, 0.07, 0, 0, sh); se.rotation.z = Math.PI / 2;
+    // ハンマー（右手）
+    add(new THREE.CylinderGeometry(0.045, 0.045, 1.0, 8), M.wood, 0.12, -0.62, 0, R).rotation.z = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.32, 0.36, 0.5), M.metalD, 0.62, -0.62, 0, R);
+    add(new THREE.BoxGeometry(0.34, 0.06, 0.52), M.gold, 0.62, -0.5, 0, R);
+  } else if (bow) {
+    // 弓（左手）と矢筒（背中）・頭の羽かざり
+    const b = add(new THREE.TorusGeometry(0.62, 0.04, 6, 20, Math.PI * 0.9), M.wood, 0.12, -0.62, 0, L); b.rotation.set(0, 0, -Math.PI / 2 - Math.PI * 0.45);
+    b.rotation.y = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.008, 0.008, 1.2, 4), M.white, -0.05, -0.62, 0, L);
+    const q = add(new THREE.CylinderGeometry(0.13, 0.11, 0.7, 10), M.bodyD, -0.38, 1.35, -0.12); q.rotation.x = 0.4;
+    [-0.05, 0.05].forEach((dz) => add(new THREE.ConeGeometry(0.05, 0.18, 4), M.white, -0.4, 1.78, -0.25 + dz));
+    const f = add(new THREE.ConeGeometry(0.06, 0.45, 6), M.team, -0.2, 0.45, 0.3, headG); f.rotation.x = -0.6;
+  } else if (shot) {
+    // 二丁拳銃・ゴーグル
+    [L, R].forEach((h) => {
+      add(new THREE.BoxGeometry(0.42, 0.13, 0.1), M.cloth, 0.2, -0.62, 0, h);
+      add(new THREE.BoxGeometry(0.08, 0.2, 0.08), M.clothL, 0.05, -0.72, 0, h);
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 8), M.gold, 0.44, -0.6, 0, h).rotation.z = Math.PI / 2;
+    });
+    const gb = add(new THREE.TorusGeometry(0.52, 0.035, 6, 24), M.cloth, 0, 0.22, 0, headG); gb.rotation.x = Math.PI / 2; gb.rotation.y = 0.25;
+    [-0.14, 0.14].forEach((z) => { const gl = add(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12), M.gold, 0.45, 0.3, z, headG); gl.rotation.z = Math.PI / 2 - 0.4;
+      const ln = add(new THREE.CircleGeometry(0.075, 12), mat(team, { emissive: team }), 0.495, 0.315, z, headG); ln.rotation.y = Math.PI / 2; ln.rotation.x = 0; });
+  } else if (role === "スプリンター") {
+    // 双短剣・マフラー
+    [L, R].forEach((h) => {
+      const bl = add(new THREE.BoxGeometry(0.55, 0.05, 0.1), M.metal, 0.3, -0.62, 0, h);
+      add(new THREE.ConeGeometry(0.05, 0.15, 4), M.metal, 0.62, -0.62, 0, h).rotation.z = -Math.PI / 2;
+      add(new THREE.BoxGeometry(0.05, 0.08, 0.22), M.gold, 0.04, -0.62, 0, h);
+    });
+    add(new THREE.TorusGeometry(0.28, 0.09, 8, 18), M.team, 0, 1.6, 0).rotation.x = Math.PI / 2;
+    [-0.08, 0.08].forEach((dz, i) => { const t = add(new THREE.BoxGeometry(0.06, 0.6, 0.16), M.team, -0.32, 1.35 - i * 0.06, dz * 2); t.rotation.z = 0.5 + i * 0.15; });
+  } else {
+    pad(-0.48); pad(0.48);
+    // 大剣（右手）・マント
+    const sw = new THREE.Group(); sw.position.set(0.1, -0.62, 0); sw.rotation.z = -0.35; R.add(sw);
+    add(new THREE.CylinderGeometry(0.045, 0.045, 0.32, 8), M.cloth, 0, 0, 0, sw).rotation.z = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.08, 0.1, 0.46), M.gold, 0.17, 0, 0, sw);
+    add(new THREE.BoxGeometry(1.4, 0.09, 0.22), M.metal, 0.9, 0, 0, sw);
+    add(new THREE.BoxGeometry(1.2, 0.1, 0.04), M.white, 0.85, 0, 0, sw);
+    add(new THREE.ConeGeometry(0.12, 0.26, 4), M.metal, 1.72, 0, 0, sw).rotation.z = -Math.PI / 2;
+    const cape = add(new THREE.BoxGeometry(0.06, 1.0, 0.8), M.bodyD, -0.38, 1.05, 0); cape.rotation.z = -0.12;
+    add(new THREE.BoxGeometry(0.07, 0.08, 0.82), M.gold, -0.37, 1.53, 0);
+  }
+  const mats = Object.values(M);
   // 足元の輪（チームの色。自分は金色も重ねる）
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.9 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
@@ -145,11 +247,19 @@ function makeDoll(u, C, target) {
   }
   const guard = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({ color: "#8fd0ff", transparent: true, opacity: 0.22, depthWrite: false }));
   guard.position.y = 1.1; guard.visible = false; g.add(guard);
-  g.userData = { guard, parts: [torso, head, hair] };
+  g.userData = { guard, mats, legs, arms, headG };
   (target || scene).add(g);
   return g;
 }
 
+// 歩くと手足をふる。止まっているときは少し息をする
+function animDoll(g, moving, now) {
+  const d = g.userData; if (!d.legs) return;
+  const t = now / 1000, w = moving ? Math.sin(t * 12) * 0.7 : 0;
+  d.legs[0].rotation.z = w; d.legs[1].rotation.z = -w;
+  d.arms[0].rotation.z = -w * 0.8; d.arms[1].rotation.z = w * 0.8;
+  d.headG.position.y = 2.18 + (moving ? 0 : Math.sin(t * 2.2) * 0.025);
+}
 // ---------- 毎フレーム ----------
 function resize(w, h) {
   if (!renderer) return;
@@ -173,7 +283,8 @@ function render(B, dt) {
     g.position.y = moving ? Math.abs(Math.sin(now / 90)) * 0.12 : 0; // 走っているときに少しはねる
     g.userData.guard.visible = u.fx.guard[1] > 0;
     const blink = (u.fx.invuln || 0) > 0 && Math.floor(now / 80) % 2;
-    g.userData.parts.forEach((m) => { m.material.transparent = true; m.material.opacity = blink ? 0.4 : 1; });
+    if (g.userData.blink !== !!blink) { g.userData.blink = !!blink; g.userData.mats.forEach((m) => { m.transparent = true; m.opacity = blink ? 0.4 : (m.userData.op || 1); }); }
+    animDoll(g, moving, now);
     g.rotation.z = u.fx.stun > 0 ? Math.sin(now / 80) * 0.08 : 0;
   });
   // 拠点
@@ -312,6 +423,7 @@ function lobbyLoop(now) {
   if (lob.tap > 0) lob.tap = Math.max(0, lob.tap - dt * 1.4);
   const spin = lob.tap > 0 ? (1 - lob.tap) * Math.PI * 2 : 0;
   lob.doll.rotation.y = Math.sin(lob.t * 0.6) * 0.5 + spin;
+  animDoll(lob.doll, lob.tap > 0, now);
   lob.doll.position.y = lob.tap > 0 ? Math.sin((1 - lob.tap) * Math.PI) * 0.8 : Math.sin(lob.t * 2) * 0.04;
   lob.glow.material.opacity = 0.25 + Math.sin(lob.t * 2) * 0.1;
   lob.r.render(lob.sc, lob.cam);
